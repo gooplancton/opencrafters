@@ -1,0 +1,27 @@
+name: "Build your own calculator"
+description: "Build a terminal based calculator that can perform basic arithmetic." # optional
+author: "gooplancton" # optional
+progression: ".opencrafters/progression.yml" # default value
+
+languages:
+  javascript:
+    executable: javascript/index.js
+  python:
+    executable: python/calculator.py
+  rust:
+    build: "cd rust && cargo build --debug"
+    executable: rust/build/debug/calculator
+  # other languages...
+
+steps:
+  - id: parse-numbers
+    name: "Parse numbers from stdin"
+    description: |
+      Read a line from stdin.
+      If it can be parsed as a single number, print it again to the screen;
+      otherwise, exit with a non-zero status code.
+    difficulty: 1 # 1 (very easy) to 5 (very hard)
+    hints:
+      - Remember to remove any new line or CRLF sequence at the end of the line read from stdin.
+    test: ".opencrafters/tests/parse-numbers.sh"
+  # other steps...
