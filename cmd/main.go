@@ -5,11 +5,15 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+	"opencrafters/internal/tui"
 )
 
 var rootCmd = &cobra.Command{
 	Use:   "opencrafters",
 	Short: "A CLI for coding challenges",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		return tui.Start()
+	},
 }
 
 func main() {

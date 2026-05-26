@@ -44,6 +44,15 @@ func (s *AppState) StepsUpTo(id string) []*Step {
 	return nil
 }
 
+// PrevStep returns the step before beforeID, or nil if it is the first step.
+func (s *AppState) PrevStep(beforeID string) *Step {
+	idx := s.stepIndex(beforeID)
+	if idx <= 0 {
+		return nil
+	}
+	return &s.Config.Steps[idx-1]
+}
+
 // NextStep returns the step after afterID, or nil if it is the last step.
 func (s *AppState) NextStep(afterID string) *Step {
 	idx := s.stepIndex(afterID)

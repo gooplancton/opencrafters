@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"opencrafters/internal/state"
 )
@@ -72,6 +73,41 @@ func RunTest(s *state.AppState, stepID, langOverride string, out io.Writer, only
 		return outcome, err
 	}
 	return outcome, nil
+}
+
+// BuildTestCmd constructs an exec.Cmd that builds (if needed) and then runs all
+// test scripts from the beginning up to and including stepID, chained with &&.
+// Designed for tea.ExecProcess: the command inherits the terminal so its output
+// flows naturally, and the exit code reflects whether all tests passed.
+func BuildTestCmd(s *state.AppState, stepID, langOverride string) (*exec.Cmd, error) {
+	_, lang, err := s.EffectiveLanguage(langOverride)
+	if err != nil {
+		return nil, err
+	}
+
+	stepsToRun := s.StepsUpTo(stepID)
+	if stepsToRun == nil {
+		return nil, fmt.Errorf("step %q not found", stepID)
+	}
+
+	executablePath := filepath.Join(s.ChallengeDir, lang.Executable)
+
+	var parts []string
+	if lang.Build != "" {
+		parts = append(parts, lang.Build)
+	}
+	for _, step := range stepsToRun {
+		scriptPath := filepath.Join(s.ChallengeDir, step.Test)
+		parts = append(parts,
+			fmt.Sprintf(`echo "--- %s ---"`, step.Name),
+			fmt.Sprintf(`bash "%s"`, scriptPath),
+		)
+	}
+
+	cmd := exec.Command("bash", "-c", strings.Join(parts, " && "))
+	cmd.Dir = s.ChallengeDir
+	cmd.Env = append(os.Environ(), fmt.Sprintf("PROGRAM=%s", executablePath))
+	return cmd, nil
 }
 
 // runStep executes the test script for a single step without touching progression.
