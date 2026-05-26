@@ -31,6 +31,19 @@ func (s *AppState) stepIndex(id string) int {
 	return -1
 }
 
+// StepsUpTo returns all steps from the beginning up to and including the step
+// with the given ID. Returns nil if the ID is not found.
+func (s *AppState) StepsUpTo(id string) []*Step {
+	var steps []*Step
+	for i := range s.Config.Steps {
+		steps = append(steps, &s.Config.Steps[i])
+		if s.Config.Steps[i].ID == id {
+			return steps
+		}
+	}
+	return nil
+}
+
 // NextStep returns the step after afterID, or nil if it is the last step.
 func (s *AppState) NextStep(afterID string) *Step {
 	idx := s.stepIndex(afterID)

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"opencrafters/internal/actions"
 	"opencrafters/internal/state"
 )
 
@@ -17,17 +18,11 @@ var setLanguageCmd = &cobra.Command{
 			return err
 		}
 
-		lang := args[0]
-		if _, ok := s.Config.Languages[lang]; !ok {
-			return fmt.Errorf("language %q is not supported by this challenge", lang)
-		}
-
-		s.Progression.PreferredLanguage = lang
-		if err := s.SaveProgression(); err != nil {
+		if err := actions.SetLanguage(s, args[0]); err != nil {
 			return err
 		}
 
-		fmt.Printf("Preferred language set to %q\n", lang)
+		fmt.Printf("Preferred language set to %q\n", args[0])
 		return nil
 	},
 }
