@@ -1,4 +1,8 @@
 preferredLanguage: python
-currentStep: parse-numbers
+currentStep: basic-arithmetic
 progress:
-    parse-numbers: 1
+  parse-numbers: 1
+  basic-arithmetic: 0
+  expression-evaluator: 0
+  parentheses: 0
+  unary-minus: 0
