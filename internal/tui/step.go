@@ -47,15 +47,16 @@ func (m stepModel) Update(msg tea.Msg) (stepModel, tea.Cmd) {
 			m.showHints = !m.showHints
 
 		case "t":
-			cmd, err := actions.BuildTestCmd(s, m.stepID, "")
-			if err != nil {
-				m.lastTestResult = testResultError
-				return m, nil
-			}
 			stepID := m.stepID
-			return m, tea.ExecProcess(cmd, func(err error) tea.Msg {
-				return testFinishedMsg{stepID: stepID, processErr: err}
-			})
+			appState := m.appState
+			return m, tea.Batch(
+				func() tea.Msg { return navigateToTestOutputMsg{stepID: stepID} },
+				func() tea.Msg {
+					var buf strings.Builder
+					outcome, err := actions.RunTest(appState, stepID, "", &buf, false)
+					return testFinishedMsg{stepID: stepID, output: buf.String(), outcome: outcome, err: err}
+				},
+			)
 
 		case "left", "p":
 			if prev := s.PrevStep(m.stepID); prev != nil {

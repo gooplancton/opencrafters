@@ -1,11 +1,11 @@
 package tui
 
 import (
-	"errors"
-	"os/exec"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"opencrafters/internal/actions"
 	"opencrafters/internal/state"
 )
 
@@ -13,9 +13,14 @@ import (
 
 type navigateToStepMsg struct{ stepID string }
 type navigateToOverviewMsg struct{}
+type navigateToTestOutputMsg struct{ stepID string }
+type navigateBackToStepMsg struct{}
+
 type testFinishedMsg struct {
-	stepID     string
-	processErr error
+	stepID  string
+	output  string
+	outcome *actions.TestOutcome
+	err     error
 }
 
 // ── Root model ────────────────────────────────────────────────────────────────
@@ -25,15 +30,17 @@ type page int
 const (
 	overviewPage page = iota
 	stepPage
+	testOutputPage
 )
 
 type model struct {
-	appState *state.AppState
-	page     page
-	overview overviewModel
-	step     stepModel
-	width    int
-	height   int
+	appState   *state.AppState
+	page       page
+	overview   overviewModel
+	step       stepModel
+	testOutput testOutputModel
+	width      int
+	height     int
 }
 
 func newModel(s *state.AppState) model {
@@ -54,6 +61,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		m.overview.width, m.overview.height = msg.Width, msg.Height
 		m.step.width, m.step.height = msg.Width, msg.Height
+		m.testOutput.width, m.testOutput.height = msg.Width, msg.Height
 		return m, nil
 
 	case tea.KeyMsg:
@@ -74,27 +82,31 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.page = overviewPage
 		return m, nil
 
+	case navigateToTestOutputMsg:
+		m.testOutput = newTestOutputModel(msg.stepID, m.width, m.height)
+		m.page = testOutputPage
+		return m, nil
+
+	case navigateBackToStepMsg:
+		m.page = stepPage
+		return m, nil
+
 	case testFinishedMsg:
-		var exitErr *exec.ExitError
-		passed := msg.processErr == nil
-		isInfraErr := msg.processErr != nil && !errors.As(msg.processErr, &exitErr)
+		m.testOutput.running = false
+		m.testOutput.lines = strings.Split(strings.TrimRight(msg.output, "\n"), "\n")
+		m.testOutput.scrollTop = max(0, len(m.testOutput.lines)-m.testOutput.contentHeight())
 
-		if passed {
-			m.appState.CompleteStep(msg.stepID)
-			_ = m.appState.SaveProgression()
-		}
-
+		// Rebuild step model so completion status reflects the new progression.
 		m.step = newStepModel(m.appState, msg.stepID)
 		m.step.width, m.step.height = m.width, m.height
 		switch {
-		case isInfraErr:
+		case msg.err != nil || msg.outcome == nil:
 			m.step.lastTestResult = testResultError
-		case passed:
+		case msg.outcome.Passed:
 			m.step.lastTestResult = testResultPassed
 		default:
 			m.step.lastTestResult = testResultFailed
 		}
-		m.page = stepPage
 		return m, nil
 	}
 
@@ -108,6 +120,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.step, cmd = m.step.Update(msg)
 		return m, cmd
+	case testOutputPage:
+		var cmd tea.Cmd
+		m.testOutput, cmd = m.testOutput.Update(msg)
+		return m, cmd
 	}
 	return m, nil
 }
@@ -119,6 +135,8 @@ func (m model) View() string {
 		content = m.overview.View()
 	case stepPage:
 		content = lipgloss.NewStyle().Padding(1, 2).Render(m.step.View())
+	case testOutputPage:
+		content = m.testOutput.View()
 	}
 	return content
 }
