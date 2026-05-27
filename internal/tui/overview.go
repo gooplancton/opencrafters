@@ -58,6 +58,21 @@ func (m overviewModel) View() string {
 	var b strings.Builder
 
 	// ── Header box ────────────────────────────────────────────────────────────
+	boxWidth := m.width - 6
+	if boxWidth < 40 {
+		boxWidth = 40
+	}
+	if boxWidth > 96 {
+		boxWidth = 96
+	}
+	// styleBox has Border(1) + Padding(0,2) on each side = 6 chars overhead.
+	innerWidth := boxWidth - 6
+	if innerWidth < 20 {
+		innerWidth = 20
+	}
+
+	boxWrap := styleBox.Width(boxWidth)
+
 	var hdr strings.Builder
 	hdr.WriteString(styleTitle.Render(s.Config.Name))
 	if s.Config.Author != "" {
@@ -76,14 +91,7 @@ func (m overviewModel) View() string {
 	hdr.WriteString("\n" + styleLabel.Render("Language  ") + lang)
 	hdr.WriteString("\n" + styleLabel.Render("Supported ") + strings.Join(langs, ", "))
 
-	boxWidth := m.width - 6
-	if boxWidth < 40 {
-		boxWidth = 40
-	}
-	if boxWidth > 96 {
-		boxWidth = 96
-	}
-	b.WriteString(styleBox.Width(boxWidth).Render(hdr.String()))
+	b.WriteString(boxWrap.Render(hdr.String()))
 	b.WriteString("\n\n")
 
 	// ── Step list ─────────────────────────────────────────────────────────────
@@ -126,7 +134,7 @@ func (m overviewModel) View() string {
 
 	// ── Help bar ──────────────────────────────────────────────────────────────
 	b.WriteString("\n")
-	b.WriteString(helpBar("↑/↓", "navigate", "enter", "open", "q", "quit"))
+	b.WriteString(boxWrap.Render(helpBar("↑/↓", "navigate", "enter", "open", "q", "quit")))
 
 	return lipgloss.NewStyle().Padding(1, 2).Render(b.String())
 }

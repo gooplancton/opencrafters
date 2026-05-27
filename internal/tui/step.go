@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"opencrafters/internal/actions"
 	"opencrafters/internal/state"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 type testResult int
@@ -78,6 +80,15 @@ func (m stepModel) View() string {
 		return "Step not found."
 	}
 
+	contentWidth := m.width - 4 // account for Padding(1,2) applied by the root view
+	if contentWidth <= 0 {
+		contentWidth = 76
+	}
+	if contentWidth > 96 {
+		contentWidth = 96
+	}
+	wrap := lipgloss.NewStyle().Width(contentWidth)
+
 	var b strings.Builder
 
 	// ── Breadcrumb ────────────────────────────────────────────────────────────
@@ -94,15 +105,18 @@ func (m stepModel) View() string {
 	b.WriteString("\n\n")
 
 	// ── Description ───────────────────────────────────────────────────────────
-	b.WriteString(strings.TrimSpace(step.Description) + "\n")
+	b.WriteString(wrap.Render(strings.TrimSpace(step.Description)))
+	b.WriteString("\n")
 
 	// ── Hints ─────────────────────────────────────────────────────────────────
 	if len(step.Hints) > 0 {
 		b.WriteString("\n")
 		if m.showHints {
+			hintWrap := lipgloss.NewStyle().Width(contentWidth - 4)
 			b.WriteString(styleLabel.Render("Hints:") + "\n")
 			for i, hint := range step.Hints {
-				b.WriteString(fmt.Sprintf("  %d. %s\n", i+1, hint))
+				b.WriteString(hintWrap.Render(fmt.Sprintf("  %d. %s", i+1, hint)))
+				b.WriteString("\n")
 			}
 		} else {
 			b.WriteString(styleMuted.Render("Hints hidden — press h to reveal"))
