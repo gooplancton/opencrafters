@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 go build -o opencrafters ./cmd/   # build the CLI binary
 make                               # same as above
+make install-examples               # `course add` every course in examples/ (symlinks into $OPENCRAFTERS_HOME/courses)
 make clean                         # remove the binary
 ```
 

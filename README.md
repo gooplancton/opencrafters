@@ -60,8 +60,11 @@ To rebuild the archives for an existing tag, open **Actions → Release → Run 
 ```bash
 git clone https://github.com/gooplancton/opencrafters   # for the example courses
 cd opencrafters
-opencrafters serve examples/calculator examples/fast-decoder examples/tick-to-trade examples/uart examples/fpga-feed-handler
+make install-examples   # installs every course in examples/ (as links, so edits show up live)
+opencrafters serve      # from any directory
 ```
+
+`make install-examples` runs `opencrafters course add` for each example course. You can also serve a course directly: `opencrafters serve examples/calculator`.
 
 Open http://localhost:4000, pick **Build your own calculator** and a language, then follow the setup page:
 

@@ -88,8 +88,10 @@ func (s *Server) courses() ([]*course.Course, []error) {
 	dirs := append([]string(nil), s.cfg.CourseDirs...)
 	if entries, err := os.ReadDir(paths.CoursesDir()); err == nil {
 		for _, e := range entries {
-			if e.IsDir() {
-				dirs = append(dirs, filepath.Join(paths.CoursesDir(), e.Name()))
+			// Follow symlinks: `course add <path>` installs local courses as links.
+			dir := filepath.Join(paths.CoursesDir(), e.Name())
+			if fi, err := os.Stat(dir); err == nil && fi.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+				dirs = append(dirs, dir)
 			}
 		}
 	}
