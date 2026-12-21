@@ -76,7 +76,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const a = e.target.closest("a[href]");
-  if (a && a.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && !a.pathname.startsWith("/git/")) {
+  if (a && !e.defaultPrevented && a.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && !a.pathname.startsWith("/git/")) {
     e.preventDefault();
     navigate(a.pathname);
   }
@@ -120,6 +120,15 @@ class AnsiRenderer {
     const cls = [...this.classes, this.fg].filter(Boolean).join(" ");
     return cls ? `<span class="${cls}">${esc(s)}</span>` : esc(s);
   }
+}
+
+// stageGroups splits a course's stages into "Base stages" and one group per
+// extension, ordered by where each group's first stage falls in the course.
+function stageGroups(c) {
+  return [{ slug: "", name: "Base stages", description_html: "" }, ...c.extensions]
+    .map((g) => ({ ...g, stages: c.stages.filter((s) => (s.extension || "") === g.slug) }))
+    .filter((g) => g.stages.length)
+    .sort((a, b) => a.stages[0].number - b.stages[0].number);
 }
 
 // ---------------------------------------------------------------- router
@@ -208,11 +217,50 @@ async function catalogPage(token) {
       <h2 class="section-title">All challenges</h2>
       ${courseCards.length ? `<div class="grid">${courseCards.join("")}</div>` : `
         <div class="card empty">
-          <h3>No courses loaded</h3>
-          <p>Start the server with a course directory, or install one:</p>
-          <div style="max-width:560px;margin:0 auto;text-align:left">${cmdBlock(["opencrafters serve path/to/course"])}${cmdBlock(["opencrafters course add https://github.com/codecrafters-io/build-your-own-grep"])}</div>
+          <h3>No courses loaded yet</h3>
+          <p>Add one from GitHub below, or start the server with a course directory.</p>
         </div>`}
+      <h2 class="section-title">Add a challenge</h2>
+      <form class="card card-pad install-form" id="install-form">
+        <div class="muted" style="font-size:14px">Any course in the CodeCrafters course-sdk format works, including the official ones. Paste a git URL or a GitHub <code>owner/repo</code>.</div>
+        <div class="row" style="margin-top:12px;flex-wrap:nowrap">
+          <input id="install-source" type="text" spellcheck="false" placeholder="https://github.com/codecrafters-io/build-your-own-redis" required>
+          <button class="btn btn-primary" type="submit">Add challenge</button>
+        </div>
+        <div class="row faint" style="font-size:13px;margin-top:10px">Try:
+          ${["build-your-own-redis", "build-your-own-grep", "build-your-own-shell", "build-your-own-http-server"].map((r) => `<a href="#" data-example="codecrafters-io/${r}">${r.replace("build-your-own-", "")}</a>`).join("")}
+        </div>
+        <pre class="install-log" id="install-log" hidden></pre>
+      </form>
     </div>`;
+
+  const form = $app.querySelector("#install-form");
+  const input = form.querySelector("#install-source");
+  form.querySelectorAll("[data-example]").forEach((a) =>
+    a.addEventListener("click", (e) => { e.preventDefault(); input.value = a.dataset.example; input.focus(); }));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const button = form.querySelector("button");
+    const log = form.querySelector("#install-log");
+    button.disabled = true;
+    button.innerHTML = `<span class="spinner"></span> Installing…`;
+    log.hidden = false;
+    log.className = "install-log";
+    log.textContent = "Cloning the course and fetching its tester. This can take a minute…";
+    try {
+      const res = await fetch("/api/courses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: input.value }) });
+      const body = await res.json();
+      log.textContent = body.log || "";
+      if (!res.ok) throw new Error(body.error);
+      toast(`<b>Installed ${esc(body.course.name)}</b>`, "ok");
+      navigate(`/courses/${body.course.slug}`);
+    } catch (err) {
+      log.className = "install-log error";
+      log.textContent = `${log.textContent}\n${err.message}`.trim();
+      button.disabled = false;
+      button.textContent = "Add challenge";
+    }
+  });
 }
 
 // ---------------------------------------------------------------- course overview
@@ -224,9 +272,7 @@ async function coursePage(token, slug) {
   if (token !== routeToken) return;
   document.title = `${c.name} · OpenCrafters`;
 
-  const groups = [{ slug: "", name: "Base stages", description_html: "" }, ...c.extensions]
-    .map((g) => ({ ...g, stages: c.stages.filter((s) => (s.extension || "") === g.slug) }))
-    .filter((g) => g.stages.length);
+  const groups = stageGroups(c);
 
   const stageGroups = groups.map((g) => `
     <div class="stage-group">
@@ -266,7 +312,7 @@ async function coursePage(token, slug) {
         <aside class="card card-pad start-card">
           <h3>Start building</h3>
           <div class="muted" style="font-size:14px">Choose a language. We'll create a git repository with starter code for you.</div>
-          ${c.tester_ready ? "" : `<div class="alert alert-amber" style="margin-top:14px">No tester is installed for this course yet, so pushes can't be tested.<pre>${esc(c.tester_error)}</pre></div>`}
+          ${c.tester_ready ? "" : `<div class="alert alert-amber" style="margin-top:14px">No tester is installed for this course yet, so pushes can't be tested.<pre id="tester-error">${esc(c.tester_error)}</pre><button class="btn btn-sm" id="fetch-tester" style="margin-top:10px">Fetch tester from GitHub</button></div>`}
           ${c.languages.length ? `
             <div class="lang-grid">
               ${c.languages.map((l) => `<button class="lang-option ${l.slug === selected ? "selected" : ""}" data-lang="${esc(l.slug)}">${langBadge(l)}${esc(l.name)}</button>`).join("")}
@@ -287,6 +333,16 @@ async function coursePage(token, slug) {
       selected = b.dataset.lang;
       $app.querySelectorAll(".lang-option").forEach((x) => x.classList.toggle("selected", x === b));
     }));
+  $app.querySelector("#fetch-tester")?.addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    e.target.innerHTML = `<span class="spinner"></span> Fetching…`;
+    const res = await fetch(`/api/courses/${c.slug}/tester`, { method: "POST" });
+    const body = await res.json();
+    if (res.ok) { toast("<b>Tester installed</b>", "ok"); route(); return; }
+    document.getElementById("tester-error").textContent = `${body.log || ""}\n${body.error}`.trim();
+    e.target.disabled = false;
+    e.target.textContent = "Try again";
+  });
   $app.querySelector("#start")?.addEventListener("click", async (e) => {
     e.target.disabled = true;
     e.target.textContent = "Creating repository…";
@@ -354,9 +410,7 @@ function renderSidebar() {
   const { repo, course } = ctx;
   const done = Object.keys(repo.completed_stages).length;
   const pct = Math.round((done / course.stages.length) * 100);
-  const groups = [{ slug: "", name: "Base stages" }, ...course.extensions]
-    .map((g) => ({ ...g, stages: course.stages.filter((s) => (s.extension || "") === g.slug) }))
-    .filter((g) => g.stages.length);
+  const groups = stageGroups(course);
   const active = ctx.page?.kind === "stage" ? ctx.page.slug : ctx.page?.kind;
 
   el.innerHTML = `

@@ -12,6 +12,7 @@ make clean                         # remove the binary
 
 ```bash
 ./opencrafters serve examples/calculator     # web app + git server on :4000
+./opencrafters serve https://github.com/codecrafters-io/build-your-own-redis   # install + serve
 ./opencrafters test [--previous]             # from inside a player's repo clone
 ./opencrafters submit
 ./opencrafters course check|compile|test     # from inside a course directory
@@ -28,6 +29,8 @@ There are no Go unit tests. Verify changes by running `opencrafters course test 
 **`internal/course`**: loads courses in the CodeCrafters course-sdk format (`course-definition.yml`, `stage_descriptions/`, `starter_templates/`, `compiled_starters/`, `solutions/`). Renders stage descriptions (mustache via `cbroglie/mustache`, then goldmark). `CompileStarter` and `CompileFirstStageSolution` port course-sdk's compilers (template rendering, `.gitignore` merging, `your_program.sh` generation, the "Uncomment the" uncommenter).
 
 **`internal/tester`**: `Run` executes a tester using the CodeCrafters tester protocol (`test.sh` with `CODECRAFTERS_REPOSITORY_DIR`, `CODECRAFTERS_TEST_CASES_JSON`, `TESTER_DIR`), after running `.codecrafters/compile.sh` and copying `.codecrafters/run.sh` to `your_program.sh`. `Resolve` finds a course's tester (`<course>/tester/` or `$OPENCRAFTERS_HOME/testers/<slug>`); `Fetch` downloads/builds `codecrafters-io/<slug>-tester`.
+
+**`internal/install`**: installs courses from a git URL, GitHub `owner/repo` or local path into `$OPENCRAFTERS_HOME/courses` (clone, or `git pull --ff-only` if already installed from the same URL; local paths are symlinked) and fetches a missing tester. Used by `serve`, `course add` and `POST /api/courses` (the catalog's "Add a challenge" form).
 
 **`internal/store`**: JSON persistence in `$OPENCRAFTERS_HOME/state.json` (repos, progress, submissions) plus `logs/<submission>.log`.
 

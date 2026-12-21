@@ -53,7 +53,9 @@ Put the `opencrafters` binary on your `PATH` to use the helper commands from ins
 ## Commands
 
 ```
-opencrafters serve [course-dir...]      start the web app and git server (default port 4000)
+opencrafters serve [course-dir|git-url...]
+                                        start the web app and git server (default port 4000);
+                                        git URLs and owner/repo are installed or updated first
 opencrafters test [--previous]          test your working tree without submitting
 opencrafters submit                     commit and push
 
@@ -62,22 +64,26 @@ opencrafters course compile [lang]      compile starter_templates/ into compiled
                                         and generate first-stage solutions
 opencrafters course test <lang|all> [stage,...]
                                         run the tester against solutions/<lang>/*
-opencrafters course add <git-url|path>  install a course into ~/.opencrafters/courses
+opencrafters course add <git-url|owner/repo|path>
+                                        install (or update) a course in ~/.opencrafters/courses
 opencrafters course fetch-tester [dir]  download (or build) codecrafters-io/<slug>-tester
 ```
 
-`serve` loads courses from its arguments, from `~/.opencrafters/courses`, and from the current directory if it is inside a course. Course files are re-read on every request, so edits to instructions show up on reload.
+`serve` loads courses from its arguments (directories, or git repositories to install), from `~/.opencrafters/courses`, and from the current directory if it is inside a course. Course files are re-read on every request, so edits to instructions show up on reload.
 
 ## Playing CodeCrafters courses
 
-CodeCrafters publishes its courses and testers as open source. To install one:
+CodeCrafters publishes its courses and testers as open source, and you can play any of them by passing its GitHub URL:
 
 ```bash
-opencrafters course add https://github.com/codecrafters-io/build-your-own-grep
-opencrafters serve
+opencrafters serve https://github.com/codecrafters-io/build-your-own-redis
 ```
 
-`course add` clones the course and fetches its tester from `codecrafters-io/<slug>-tester`: it downloads the latest release binary, or builds it from source with Go if there is no release for your platform. Tests run natively on your machine, so you need the toolchain for the language you pick (the starter's `README.md` and `codecrafters.yml` say which).
+The first time, this clones the course into `~/.opencrafters/courses` and fetches its tester from `codecrafters-io/<slug>-tester`: it downloads the latest release binary, or builds the tester from source with Go if there is no release for your platform. Later runs with the same URL update the course with `git pull --ff-only` instead of cloning it again. `owner/repo` shorthand works too (`opencrafters serve codecrafters-io/build-your-own-grep`).
+
+You can also install courses without starting the server (`opencrafters course add <url>`), or from the browser: the catalog page has an **Add a challenge** box that takes a git URL or `owner/repo`. Installed courses are loaded by every later `opencrafters serve`.
+
+Tests run natively on your machine, so you need the toolchain for the language you pick (the starter's `README.md` and `codecrafters.yml` say which).
 
 ## How it works
 

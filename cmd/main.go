@@ -16,7 +16,8 @@ Courses use the CodeCrafters course-sdk format. Start the web app with
 "opencrafters serve", pick a course and a language, clone the repository it
 creates, and push your code: every git push runs the tests and streams the
 results back to your terminal and the browser.`,
-	SilenceUsage: true,
+	SilenceUsage:  true,
+	SilenceErrors: true,
 }
 
 func main() {

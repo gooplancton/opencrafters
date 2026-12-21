@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -12,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"opencrafters/internal/course"
-	"opencrafters/internal/paths"
+	"opencrafters/internal/install"
 	"opencrafters/internal/tester"
 )
 
@@ -253,70 +252,23 @@ no release is available. Use --repo to fetch from another repository.`,
 }
 
 var courseAddCmd = &cobra.Command{
-	Use:   "add <git-url|path>",
+	Use:   "add <git-url|owner/repo|path>",
 	Short: "Install a course into $OPENCRAFTERS_HOME/courses",
 	Long: `Install a course so "opencrafters serve" always loads it.
 
-Accepts a git URL (cloned) or a local path (symlinked). If the course has no
-tester/ directory, its tester is fetched as with "course fetch-tester".
+Accepts a git URL or GitHub owner/repo (cloned, or updated if already
+installed) or a local path (symlinked). If the course has no tester/
+directory, its tester is fetched as with "course fetch-tester".
 
 Example:
-  opencrafters course add https://github.com/codecrafters-io/build-your-own-grep`,
+  opencrafters course add https://github.com/codecrafters-io/build-your-own-redis`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		src := args[0]
-		if err := os.MkdirAll(paths.CoursesDir(), 0o755); err != nil {
-			return err
-		}
-		tmp, err := os.MkdirTemp(paths.CoursesDir(), ".adding-")
+		c, err := install.Course(args[0], os.Stdout)
 		if err != nil {
 			return err
 		}
-		defer os.RemoveAll(tmp)
-
-		var dir string
-		if fi, err := os.Stat(src); err == nil && fi.IsDir() {
-			abs, _ := filepath.Abs(src)
-			c, err := course.Load(abs)
-			if err != nil {
-				return err
-			}
-			dir = filepath.Join(paths.CoursesDir(), c.Slug)
-			_ = os.Remove(dir)
-			if err := os.Symlink(abs, dir); err != nil {
-				return err
-			}
-		} else {
-			clone := filepath.Join(tmp, "course")
-			git := exec.Command("git", "clone", "--depth", "1", src, clone)
-			git.Stdout, git.Stderr = os.Stdout, os.Stderr
-			if err := git.Run(); err != nil {
-				return fmt.Errorf("cloning %s: %w", src, err)
-			}
-			c, err := course.Load(clone)
-			if err != nil {
-				return err
-			}
-			dir = filepath.Join(paths.CoursesDir(), c.Slug)
-			if _, err := os.Stat(dir); err == nil {
-				return fmt.Errorf("a course named %q is already installed at %s", c.Slug, dir)
-			}
-			if err := os.Rename(clone, dir); err != nil {
-				return err
-			}
-		}
-
-		c, err := course.Load(dir)
-		if err != nil {
-			return err
-		}
-		fmt.Printf("Installed %s in %s\n", c.Name, dir)
-		if _, err := tester.Resolve(c); err != nil {
-			fmt.Println("Fetching tester...")
-			if _, err := tester.Fetch(c.Slug, "", os.Stdout); err != nil {
-				fmt.Printf("\x1b[33mCould not fetch a tester: %v\x1b[0m\nRun `opencrafters course fetch-tester --repo owner/name %s` to try another repository.\n", err, dir)
-			}
-		}
+		fmt.Printf("%s is ready: run `opencrafters serve` to play it.\n", c.Name)
 		return nil
 	},
 }

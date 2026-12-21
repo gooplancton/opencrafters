@@ -1,15 +1,19 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"strings"
+	"sync"
 	"time"
 
 	"opencrafters/internal/course"
 	"opencrafters/internal/gitrepo"
+	"opencrafters/internal/install"
 	"opencrafters/internal/store"
 	"opencrafters/internal/tester"
 )
@@ -354,4 +358,48 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = io.Copy(w, f)
+}
+
+// ---- installing courses ----
+
+// installMu serializes installs: they clone into a shared directory.
+var installMu sync.Mutex
+
+func (s *Server) handleInstallCourse(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Source string `json:"source"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Source) == "" {
+		writeError(w, http.StatusBadRequest, "expected {\"source\": \"<git url or owner/repo>\"}")
+		return
+	}
+	if !install.IsRemote(req.Source) {
+		writeError(w, http.StatusBadRequest, "%q is not a git URL or GitHub owner/repo", req.Source)
+		return
+	}
+	installMu.Lock()
+	defer installMu.Unlock()
+	var log bytes.Buffer
+	c, err := install.Course(req.Source, &log)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "log": log.String()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"course": newCourseView(c), "log": log.String()})
+}
+
+func (s *Server) handleFetchTester(w http.ResponseWriter, r *http.Request) {
+	c := s.course(r.PathValue("slug"))
+	if c == nil {
+		writeError(w, http.StatusNotFound, "course %q not found", r.PathValue("slug"))
+		return
+	}
+	installMu.Lock()
+	defer installMu.Unlock()
+	var log bytes.Buffer
+	if _, err := tester.Fetch(c.Slug, "", &log); err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error(), "log": log.String()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"course": newCourseView(c), "log": log.String()})
 }

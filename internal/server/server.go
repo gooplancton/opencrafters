@@ -181,7 +181,9 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.Handle("POST /git/", gitHandler)
 
 	mux.HandleFunc("GET /api/courses", s.handleListCourses)
+	mux.HandleFunc("POST /api/courses", s.handleInstallCourse)
 	mux.HandleFunc("GET /api/courses/{slug}", s.handleGetCourse)
+	mux.HandleFunc("POST /api/courses/{slug}/tester", s.handleFetchTester)
 	mux.HandleFunc("GET /api/courses/{slug}/stages/{stage}", s.handleGetStage)
 	mux.HandleFunc("GET /api/repos", s.handleListRepos)
 	mux.HandleFunc("POST /api/repos", s.handleCreateRepo)

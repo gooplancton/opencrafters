@@ -11,6 +11,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"opencrafters/internal/course"
+	"opencrafters/internal/install"
 	"opencrafters/internal/paths"
 	"opencrafters/internal/server"
 )
@@ -21,13 +22,18 @@ var (
 )
 
 var serveCmd = &cobra.Command{
-	Use:   "serve [course-dir...]",
+	Use:   "serve [course-dir|git-url...]",
 	Short: "Start the web app and git server",
 	Long: `Start the OpenCrafters web app and git server.
 
-Courses are loaded from the directories given as arguments, from
-$OPENCRAFTERS_HOME/courses (see "opencrafters course add"), and from the
-current directory if it is inside a course.`,
+Courses are loaded from the arguments, from $OPENCRAFTERS_HOME/courses
+(see "opencrafters course add"), and from the current directory if it is
+inside a course. An argument can be a course directory or a git repository:
+git URLs and GitHub owner/repo names are installed first (cloned, with their
+tester fetched) or updated if already installed.
+
+Example:
+  opencrafters serve https://github.com/codecrafters-io/build-your-own-redis`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		exe, err := os.Executable()
 		if err != nil {
@@ -35,7 +41,18 @@ current directory if it is inside a course.`,
 		}
 		exe, _ = filepath.EvalSymlinks(exe)
 
-		dirs := append([]string(nil), args...)
+		var dirs []string
+		for _, arg := range args {
+			if !install.IsRemote(arg) {
+				dirs = append(dirs, arg)
+				continue
+			}
+			c, err := install.Course(arg, os.Stdout)
+			if err != nil {
+				return err
+			}
+			dirs = append(dirs, c.Dir)
+		}
 		if len(args) == 0 {
 			if dir, err := course.FindUp("."); err == nil {
 				dirs = append(dirs, dir)
