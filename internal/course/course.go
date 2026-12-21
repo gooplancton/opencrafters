@@ -43,6 +43,9 @@ type Course struct {
 	Marketing            Marketing        `yaml:"marketing" json:"marketing"`
 	Extensions           []Extension      `yaml:"extensions" json:"extensions"`
 	Stages               []*Stage         `yaml:"stages" json:"stages"`
+
+	// Config is the optional opencrafters.yml next to course-definition.yml.
+	Config Config `yaml:"-" json:"-"`
 }
 
 type CourseLanguage struct {
@@ -113,6 +116,9 @@ func Load(dir string) (*Course, error) {
 	}
 	for i, s := range c.Stages {
 		s.Number = i + 1
+	}
+	if c.Config, err = loadConfig(abs); err != nil {
+		return nil, err
 	}
 	return &c, nil
 }

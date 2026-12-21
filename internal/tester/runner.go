@@ -48,14 +48,45 @@ func TestCasesJSON(stages []*course.Stage) string {
 	return string(b)
 }
 
-// Run compiles and tests the code in codeDir. codeDir is modified (build
-// artifacts, your_program.sh), so callers should pass a scratch copy.
-func Run(ctx context.Context, testerDir, codeDir string, stages []*course.Stage, out io.Writer) (bool, error) {
-	if len(stages) == 0 {
+// Job describes one test run.
+type Job struct {
+	Course    *course.Course
+	Language  string
+	TesterDir string
+	CodeDir   string // a scratch copy of the code: it gets modified (build output, your_program.sh)
+	Stages    []*course.Stage
+	Out       io.Writer
+}
+
+// Execute compiles and tests the job's code with the course's runner (see
+// course.Course.Runner): natively, or in a Docker container.
+func Execute(ctx context.Context, job Job) (bool, error) {
+	if len(job.Stages) == 0 {
 		return false, errors.New("no stages to test")
 	}
 	ctx, cancel := context.WithTimeout(ctx, DefaultTimeout)
 	defer cancel()
+	if job.Course.Runner() == course.RunnerDocker {
+		return runDocker(ctx, job)
+	}
+	return runNative(ctx, job.TesterDir, job.CodeDir, job.Stages, job.Out)
+}
+
+// runNative runs the compile step and the tester directly on this machine.
+func runNative(ctx context.Context, testerDir, codeDir string, stages []*course.Stage, out io.Writer) (bool, error) {
+	// A tester may need building first (compiled testers): tester/build.sh.
+	if buildScript := filepath.Join(testerDir, "build.sh"); fileExists(buildScript) {
+		var log bytes.Buffer
+		cmd := exec.CommandContext(ctx, "sh", buildScript)
+		cmd.Dir = testerDir
+		cmd.Stdout, cmd.Stderr = &log, &log
+		if err := cmd.Run(); err != nil {
+			pw := NewPrefixWriter(out, "\x1b[33m[tester build]\x1b[0m ")
+			_, _ = pw.Write(log.Bytes())
+			pw.Flush()
+			return false, fmt.Errorf("building the tester failed: %w", err)
+		}
+	}
 
 	testScript := filepath.Join(testerDir, "test.sh")
 	if _, err := os.Stat(testScript); err != nil {
@@ -114,6 +145,11 @@ func Run(ctx context.Context, testerDir, codeDir string, stages []*course.Stage,
 		return false, fmt.Errorf("running tester: %w", err)
 	}
 	return true, nil
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }
 
 func baseEnv(codeDir, testerDir string, stages []*course.Stage) []string {

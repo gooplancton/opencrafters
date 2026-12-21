@@ -133,7 +133,7 @@ testing each one against its own stage, like "course-sdk test".`,
 					continue
 				}
 				fmt.Printf("\n\x1b[1m▸ Testing %s solution for %s\x1b[0m\n", lang, stage.Title())
-				ok, err := testSolution(testerDir, filepath.Join(c.SolutionsDir(lang), e.Name(), "code"), stage)
+				ok, err := testSolution(c, lang, testerDir, filepath.Join(c.SolutionsDir(lang), e.Name(), "code"), stage)
 				if err != nil {
 					return err
 				}
@@ -162,7 +162,7 @@ func stageForSolutionDir(c *course.Course, name string) *course.Stage {
 	return nil
 }
 
-func testSolution(testerDir, codeDir string, stage *course.Stage) (bool, error) {
+func testSolution(c *course.Course, lang, testerDir, codeDir string, stage *course.Stage) (bool, error) {
 	tmp, err := os.MkdirTemp("", "opencrafters-solution-")
 	if err != nil {
 		return false, err
@@ -172,7 +172,9 @@ func testSolution(testerDir, codeDir string, stage *course.Stage) (bool, error) 
 		return false, err
 	}
 	start := time.Now()
-	ok, err := tester.Run(context.Background(), testerDir, tmp, []*course.Stage{stage}, os.Stdout)
+	ok, err := tester.Execute(context.Background(), tester.Job{
+		Course: c, Language: lang, TesterDir: testerDir, CodeDir: tmp, Stages: []*course.Stage{stage}, Out: os.Stdout,
+	})
 	fmt.Printf("\x1b[2m(took %s)\x1b[0m\n", time.Since(start).Round(time.Millisecond))
 	return ok, err
 }

@@ -118,7 +118,7 @@ func (s *Server) run(ctx context.Context, req runRequest, stream io.Writer) (sto
 	}
 	out := io.MultiWriter(writers...)
 
-	status := s.execute(ctx, c, current, stages, req, out)
+	status := s.execute(ctx, c, repo.Language, current, stages, req, out)
 
 	finished := time.Now()
 	sub, _ = s.store.UpdateSubmission(sub.ID, func(x *store.Submission) {
@@ -145,7 +145,7 @@ func (s *Server) run(ctx context.Context, req runRequest, stream io.Writer) (sto
 	return status, nil
 }
 
-func (s *Server) execute(ctx context.Context, c *course.Course, current *course.Stage, stages []*course.Stage, req runRequest, out io.Writer) store.SubmissionStatus {
+func (s *Server) execute(ctx context.Context, c *course.Course, language string, current *course.Stage, stages []*course.Stage, req runRequest, out io.Writer) store.SubmissionStatus {
 	fail := func(format string, args ...any) store.SubmissionStatus {
 		fmt.Fprintf(out, "%s"+format+"%s\n", append(append([]any{ansiRed}, args...), ansiReset)...)
 		return store.StatusError
@@ -166,7 +166,9 @@ func (s *Server) execute(ctx context.Context, c *course.Course, current *course.
 		return fail("could not prepare your code: %v", err)
 	}
 
-	passed, err := tester.Run(ctx, testerDir, dir, stages, out)
+	passed, err := tester.Execute(ctx, tester.Job{
+		Course: c, Language: language, TesterDir: testerDir, CodeDir: dir, Stages: stages, Out: out,
+	})
 	if err != nil {
 		return fail("%v", err)
 	}

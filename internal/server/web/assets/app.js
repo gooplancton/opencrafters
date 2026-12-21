@@ -312,6 +312,7 @@ async function coursePage(token, slug) {
         <aside class="card card-pad start-card">
           <h3>Start building</h3>
           <div class="muted" style="font-size:14px">Choose a language. We'll create a git repository with starter code for you.</div>
+          ${c.runner === "docker" ? `<div class="alert ${c.docker_error ? "alert-amber" : "alert-info"}" style="margin-top:14px">🐳 Tests for this course run in a <b>Linux container</b>, so you need Docker (on macOS: Docker Desktop or <code>colima start</code>).${c.docker_error ? `<pre>${esc(c.docker_error)}</pre>` : ""}</div>` : ""}
           ${c.tester_ready ? "" : `<div class="alert alert-amber" style="margin-top:14px">No tester is installed for this course yet, so pushes can't be tested.<pre id="tester-error">${esc(c.tester_error)}</pre><button class="btn btn-sm" id="fetch-tester" style="margin-top:10px">Fetch tester from GitHub</button></div>`}
           ${c.languages.length ? `
             <div class="lang-grid">

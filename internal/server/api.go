@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -64,6 +65,8 @@ type courseView struct {
 	Extensions           []extensionView `json:"extensions"`
 	TesterReady          bool            `json:"tester_ready"`
 	TesterError          string          `json:"tester_error,omitempty"`
+	Runner               string          `json:"runner"`                 // "native" or "docker"
+	DockerError          string          `json:"docker_error,omitempty"` // set when the runner is docker and Docker isn't usable
 }
 
 func langView(slug string) languageView {
@@ -104,6 +107,12 @@ func newCourseView(c *course.Course) courseView {
 		v.TesterError = err.Error()
 	} else {
 		v.TesterReady = true
+	}
+	v.Runner = c.Runner()
+	if v.Runner == course.RunnerDocker {
+		if err := dockerStatus(); err != nil {
+			v.DockerError = err.Error()
+		}
 	}
 	return v
 }
@@ -402,4 +411,22 @@ func (s *Server) handleFetchTester(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"course": newCourseView(c), "log": log.String()})
+}
+
+// dockerStatus checks whether Docker is reachable, caching the answer briefly
+// so course pages stay fast.
+var dockerCache struct {
+	sync.Mutex
+	checked time.Time
+	err     error
+}
+
+func dockerStatus() error {
+	dockerCache.Lock()
+	defer dockerCache.Unlock()
+	if time.Since(dockerCache.checked) > 20*time.Second {
+		dockerCache.err = tester.DockerAvailable(context.Background())
+		dockerCache.checked = time.Now()
+	}
+	return dockerCache.err
 }

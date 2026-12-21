@@ -96,7 +96,9 @@ func InstallHook(bareDir, executable string) error {
 // Export writes the tree of commit into dest (which must exist).
 func Export(bareDir, commit, dest string) error {
 	archive := exec.Command("git", "--git-dir", bareDir, "archive", "--format=tar", commit)
-	extract := exec.Command("tar", "-x", "-C", dest)
+	// -m: files get the current time rather than the commit time (1s
+	// resolution), so incremental builds always see pushed code as new.
+	extract := exec.Command("tar", "-x", "-m", "-C", dest)
 	pipe, err := archive.StdoutPipe()
 	if err != nil {
 		return err

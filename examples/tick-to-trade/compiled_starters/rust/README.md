@@ -1,0 +1,32 @@
+This is a starting point for Rust solutions to the
+"Build your own tick-to-trade engine" challenge on [OpenCrafters](https://github.com/gooplancton/opencrafters).
+
+In electronic trading, the time from a market data packet arriving to an order
+leaving the machine ("tick-to-trade") is measured in microseconds. In this
+challenge you'll build a trading engine that reacts to a UDP market data feed
+by sending orders over TCP, then make it fast: busy polling, kernel timestamps,
+CPU pinning, real-time scheduling, locked memory and huge pages.
+
+# Running the tests
+
+The tests run in a Linux container, because the later stages tune how Linux
+runs your program. You need Docker: on macOS, Docker Desktop or
+[Colima](https://github.com/abiosoft/colima) (`brew install colima docker`,
+then `colima start --cpu 4`).
+
+# Passing the first stage
+
+The entry point for your engine is in `src/main.rs`. Study and
+uncomment the relevant code, then run the command below to run the tests:
+
+```sh
+git commit -am "pass 1st stage" # any msg
+git push origin master
+```
+
+# Stage 2 & beyond
+
+1. Run `opencrafters test` to test your changes without committing them, and
+   `opencrafters submit` (or `git push origin master`) to submit them.
+1. The OS tuning stages use Linux-only APIs. Put that code behind
+   `#[cfg(target_os = "linux")]` if you also want to build on macOS.

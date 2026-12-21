@@ -1,0 +1,129 @@
+slug: "tick-to-trade"
+name: "Build your own tick-to-trade engine"
+short_name: "tick-to-trade"
+release_status: "beta"
+
+description_md: |-
+  In electronic trading, the race is won in microseconds: the time from a market data packet
+  arriving to an order leaving the machine is "tick-to-trade" latency. In this challenge you'll
+  build a trading engine that reacts to a live feed, then make it fast.
+
+  Along the way you'll learn about UDP market data, binary order entry, risk limits, busy
+  polling, kernel timestamps, CPU pinning, real-time scheduling, locked memory and huge pages.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about low-latency networking, CPU pinning and huge pages
+
+completion_percentage: 10
+
+languages:
+  - slug: "rust"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Kernel bypass"
+  sample_extension_idea_description: "An engine that receives market data with AF_XDP, bypassing the kernel network stack"
+
+extensions:
+  - slug: "latency"
+    name: "Low latency"
+    description_markdown: |
+      In this challenge extension you'll measure and cut your engine's tick-to-trade latency.
+
+      Along the way you'll learn about latency percentiles, busy polling and kernel receive timestamps.
+
+  - slug: "os-tuning"
+    name: "OS tuning"
+    description_markdown: |
+      In this challenge extension you'll tune how Linux runs your engine: a dedicated CPU,
+      real-time scheduling, locked memory, no page faults on the hot path, and huge pages.
+
+      These stages need Linux: on macOS, OpenCrafters runs them in Docker (Docker Desktop or Colima).
+
+stages:
+  - slug: "lg1"
+    name: "Log on to the exchange"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll connect to the exchange's order entry gateway and log on.
+
+  - slug: "md2"
+    name: "Decode market data"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll receive UDP market data packets and decode quotes and reference prices.
+
+  - slug: "sg3"
+    name: "Trade on signals"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll send orders whenever the market crosses your edge around the reference price.
+
+  - slug: "ps4"
+    name: "Fills and position limits"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll process execution reports, track your position and enforce a risk limit.
+
+  - slug: "st5"
+    name: "Stale market data"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll ignore duplicate and out-of-order market data packets.
+
+  - slug: "lb6"
+    name: "Latency budget"
+    difficulty: medium
+    primary_extension_slug: "latency"
+    marketing_md: |-
+      In this stage, you'll meet a tick-to-trade latency budget, measured in percentiles.
+
+  - slug: "bp7"
+    name: "Busy polling"
+    difficulty: medium
+    primary_extension_slug: "latency"
+    marketing_md: |-
+      In this stage, you'll stop sleeping in the kernel and poll your sockets instead.
+
+  - slug: "kt8"
+    name: "Kernel receive timestamps"
+    difficulty: hard
+    primary_extension_slug: "latency"
+    marketing_md: |-
+      In this stage, you'll read the time the kernel received each packet, and report it with your orders.
+
+  - slug: "cp9"
+    name: "Pin the hot thread"
+    difficulty: easy
+    primary_extension_slug: "os-tuning"
+    marketing_md: |-
+      In this stage, you'll pin your hot thread to a dedicated CPU.
+
+  - slug: "rt1"
+    name: "Real-time scheduling"
+    difficulty: easy
+    primary_extension_slug: "os-tuning"
+    marketing_md: |-
+      In this stage, you'll run your hot thread with the SCHED_FIFO real-time policy.
+
+  - slug: "ml2"
+    name: "Lock memory"
+    difficulty: easy
+    primary_extension_slug: "os-tuning"
+    marketing_md: |-
+      In this stage, you'll lock your program's memory so it can never be swapped out.
+
+  - slug: "pf3"
+    name: "No page faults on the hot path"
+    difficulty: hard
+    primary_extension_slug: "os-tuning"
+    marketing_md: |-
+      In this stage, you'll make sure trading never touches memory for the first time.
+
+  - slug: "hp4"
+    name: "Huge pages"
+    difficulty: medium
+    primary_extension_slug: "os-tuning"
+    marketing_md: |-
+      In this stage, you'll back your engine's state with 2 MB huge pages to cut TLB misses.

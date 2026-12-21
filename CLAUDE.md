@@ -30,6 +30,8 @@ There are no Go unit tests. Verify changes by running `opencrafters course test 
 
 **`internal/tester`**: `Run` executes a tester using the CodeCrafters tester protocol (`test.sh` with `CODECRAFTERS_REPOSITORY_DIR`, `CODECRAFTERS_TEST_CASES_JSON`, `TESTER_DIR`), after running `.codecrafters/compile.sh` and copying `.codecrafters/run.sh` to `your_program.sh`. `Resolve` finds a course's tester (`<course>/tester/` or `$OPENCRAFTERS_HOME/testers/<slug>`); `Fetch` downloads/builds `codecrafters-io/<slug>-tester`.
 
+Courses can opt into Docker with `opencrafters.yml` (`runner: docker`, plus allow-listed capabilities), loaded into `course.Course.Config`. `tester.Execute` dispatches on `Course.Runner()` (overridable with `OPENCRAFTERS_RUNNER`). `docker.go` builds `opencrafters/<course>-<lang>` from the course Dockerfile plus a tester layer (running `tester/build.sh`), then runs `init.sh` in the container with the code streamed as a tarball on stdin. Nothing is bind-mounted, so it works with Colima and Docker Desktop. Code is always extracted with fresh mtimes (`tar -m`) so incremental builds never keep a stale binary.
+
 **`internal/install`**: installs courses from a git URL, GitHub `owner/repo` or local path into `$OPENCRAFTERS_HOME/courses` (clone, or `git pull --ff-only` if already installed from the same URL; local paths are symlinked) and fetches a missing tester. Used by `serve`, `course add` and `POST /api/courses` (the catalog's "Add a challenge" form).
 
 **`internal/store`**: JSON persistence in `$OPENCRAFTERS_HOME/state.json` (repos, progress, submissions) plus `logs/<submission>.log`.
@@ -45,7 +47,7 @@ There are no Go unit tests. Verify changes by running `opencrafters course test 
 - Pushes are always accepted (post-receive, not pre-receive), like CodeCrafters; the hook only reports test results.
 - The server owns all state and runs all tests: the hook and `opencrafters test` are thin HTTP clients that stream the response body, with the outcome in the `X-Opencrafters-Status` HTTP trailer.
 - A push runs the current stage first, then all earlier stages as regression tests. Passing marks every tested stage complete and advances to the next stage. `opencrafters test` never changes progress.
-- Tests run natively (no Docker). Courses are re-read from disk on every request.
+- Tests run natively unless the course's `opencrafters.yml` says `runner: docker`. Courses are re-read from disk on every request.
 
 ## Courses
 
