@@ -21,15 +21,41 @@ remote:
 remote: Next up: Stage #3: Operator precedence
 ```
 
-## Quick start
+## Install
 
-Requirements: Go 1.24+ and git. Courses need whatever their languages need (the example course supports Python, JavaScript and Go).
+Download the archive for your platform from the [latest release](https://github.com/gooplancton/opencrafters/releases/latest) (macOS and Linux, Intel and ARM) and put `opencrafters` on your `PATH`:
+
+```bash
+# pick one of: darwin_arm64, darwin_amd64, linux_amd64, linux_arm64
+platform=darwin_arm64
+version=$(curl -fsSL https://api.github.com/repos/gooplancton/opencrafters/releases/latest | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p')
+curl -fsSL "https://github.com/gooplancton/opencrafters/releases/download/${version}/opencrafters_${version}_${platform}.tar.gz" | tar -xz
+sudo mv "opencrafters_${version}_${platform}/opencrafters" /usr/local/bin/
+opencrafters --version
+```
+
+On macOS, if Gatekeeper blocks the binary, run `xattr -d com.apple.quarantine /usr/local/bin/opencrafters`.
+
+You also need git, and the toolchain for whichever language you play in.
+
+To build from source instead (Go 1.24+):
 
 ```bash
 git clone https://github.com/gooplancton/opencrafters
 cd opencrafters
 make                                    # builds ./opencrafters
-./opencrafters serve examples/calculator
+```
+
+### Releasing
+
+Pushing a tag like `v0.2.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the four binaries, runs the example course's tests, and publishes a GitHub release with the archives and a `checksums.txt`.
+
+## Quick start
+
+```bash
+git clone https://github.com/gooplancton/opencrafters   # for the example course
+cd opencrafters
+opencrafters serve examples/calculator
 ```
 
 Open http://localhost:4000, pick **Build your own calculator** and a language, then follow the setup page:
