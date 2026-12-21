@@ -46,7 +46,9 @@ var languages = []Language{
 	{"ruby", "Ruby", "rb", poundComment},
 	{"rust", "Rust", "rs", slashComment},
 	{"scala", "Scala", "scala", slashComment},
+	{"spade", "Spade", "spade", slashComment},
 	{"swift", "Swift", "swift", slashComment},
+	{"systemverilog", "SystemVerilog", "sv", slashComment},
 	{"typescript", "TypeScript", "ts", slashComment},
 	{"zig", "Zig", "zig", slashComment},
 }

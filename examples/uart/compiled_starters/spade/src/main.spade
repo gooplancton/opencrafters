@@ -1,0 +1,9 @@
+// Stage 1: true when at least two of the three inputs are true.
+//
+// Each later stage adds a unit (a `fn` or an `entity`) to this file.
+fn majority(a: bool, b: bool, c: bool) -> bool {
+    let y = false;
+    // Uncomment the code below to pass the first stage
+    // let y = (a && b) || (a && c) || (b && c);
+    y
+}

@@ -1,0 +1,150 @@
+// Reference solution for every stage of "Build your own UART".
+
+// ---- Stage 1: combinational logic
+fn majority(a: bool, b: bool, c: bool) -> bool {
+    (a && b) || (a && c) || (b && c)
+}
+
+// ---- Stage 2: registers
+entity counter(clk: clock, rst: bool, en: bool) -> uint<8> {
+    reg(clk) count: uint<8> reset(rst: 0) = if en { trunc(count + 1) } else { count };
+    count
+}
+
+// ---- Stage 3: clock dividers
+entity tick_gen(clk: clock, rst: bool, divisor: uint<16>) -> bool {
+    let last: uint<16> = trunc(divisor - 1);
+    reg(clk) counter: uint<16> reset(rst: 0) = if counter == last { 0 } else { trunc(counter + 1) };
+    counter == last
+}
+
+// ---- Stage 4: edge detection
+entity edge_detect(clk: clock, rst: bool, signal: bool) -> bool {
+    reg(clk) previous: bool reset(rst: false) = signal;
+    signal && !previous
+}
+
+// ---- Stage 5: shift registers
+fn bit(b: bool) -> uint<1> {
+    if b { 1 } else { 0 }
+}
+
+entity shift_in(clk: clock, rst: bool, bit_in: bool, shift: bool) -> uint<8> {
+    reg(clk) data: uint<8> reset(rst: 0) = if shift { bit(bit_in).concat(trunc(data >> 1)) } else { data };
+    data
+}
+
+// ---- Stage 6: UART transmitter
+enum TxState {
+    Idle,
+    // frame: the bits still to send, LSB first
+    Sending{frame: uint<10>, bits_left: uint<4>, timer: uint<16>},
+}
+
+struct TxOutput {
+    tx: bool,
+    ready: bool,
+}
+
+entity uart_tx(clk: clock, rst: bool, divisor: uint<16>, data: uint<8>, valid: bool) -> TxOutput {
+    let last: uint<16> = trunc(divisor - 1);
+    let stop: uint<1> = 1;
+    let start: uint<1> = 0;
+    reg(clk) state reset(rst: TxState::Idle) = match state {
+        TxState::Idle => if valid {
+            TxState::Sending(stop.concat(data).concat(start), 10, last)
+        } else {
+            TxState::Idle
+        },
+        TxState::Sending(frame, bits_left, timer) => if timer != 0 {
+            TxState::Sending(frame, bits_left, trunc(timer - 1))
+        } else if bits_left == 1 {
+            TxState::Idle
+        } else {
+            TxState::Sending(stop.concat(trunc(frame >> 1)), trunc(bits_left - 1), last)
+        },
+    };
+    match state {
+        TxState::Idle => TxOutput { tx: true, ready: true },
+        TxState::Sending(frame, _, _) => TxOutput { tx: frame.lsb(), ready: false },
+    }
+}
+
+// ---- Stages 7 and 8: UART receiver with framing errors
+enum RxState {
+    Idle,
+    Start{timer: uint<16>},
+    Data{timer: uint<16>, index: uint<3>, data: uint<8>},
+    Stop{timer: uint<16>, data: uint<8>},
+}
+
+struct RxOutput {
+    data: uint<8>,
+    valid: bool,
+    error: bool,
+}
+
+entity uart_rx(clk: clock, rst: bool, divisor: uint<16>, rx: bool) -> RxOutput {
+    let last: uint<16> = trunc(divisor - 1);
+    let half: uint<16> = trunc((divisor >> 1) - 1);
+    reg(clk) state reset(rst: RxState::Idle) = match state {
+        RxState::Idle => if !rx { RxState::Start(half) } else { RxState::Idle },
+        RxState::Start(timer) => if timer != 0 {
+            RxState::Start(trunc(timer - 1))
+        } else if rx {
+            RxState::Idle // just a glitch
+        } else {
+            RxState::Data(last, 0, 0)
+        },
+        RxState::Data(timer, index, data) => if timer != 0 {
+            RxState::Data(trunc(timer - 1), index, data)
+        } else {
+            let shifted: uint<8> = bit(rx).concat(trunc(data >> 1));
+            if index == 7 { RxState::Stop(last, shifted) } else { RxState::Data(last, trunc(index + 1), shifted) }
+        },
+        RxState::Stop(timer, data) => if timer != 0 { RxState::Stop(trunc(timer - 1), data) } else { RxState::Idle },
+    };
+    let (at_stop_sample, stop_data) = match state {
+        RxState::Stop(timer, data) => (timer == 0, data),
+        _ => (false, 0),
+    };
+    reg(clk) valid: bool reset(rst: false) = at_stop_sample && rx;
+    reg(clk) error: bool reset(rst: false) = at_stop_sample && !rx;
+    reg(clk) data: uint<8> reset(rst: 0) = if at_stop_sample { stop_data } else { data };
+    RxOutput { data: data, valid: valid, error: error }
+}
+
+// ---- Stage 9: FIFOs
+struct FifoOutput {
+    pop_data: uint<8>,
+    empty: bool,
+    full: bool,
+    count: uint<5>,
+}
+
+entity fifo(clk: clock, rst: bool, push: bool, push_data: uint<8>, pop: bool) -> FifoOutput {
+    decl count;
+    let empty = count == 0;
+    let full = count == 16;
+    let do_push = push && !full;
+    let do_pop = pop && !empty;
+    let push_amount: uint<5> = if do_push { 1 } else { 0 };
+    let pop_amount: uint<5> = if do_pop { 1 } else { 0 };
+    reg(clk) write_ptr: uint<4> reset(rst: 0) = if do_push { trunc(write_ptr + 1) } else { write_ptr };
+    reg(clk) read_ptr: uint<4> reset(rst: 0) = if do_pop { trunc(read_ptr + 1) } else { read_ptr };
+    reg(clk) count: uint<5> reset(rst: 0) = trunc(count + push_amount - pop_amount);
+    let memory: Memory<uint<8>, 16> = inst std::mem::clocked_memory(clk, [(do_push, write_ptr, push_data)]);
+    let head = inst std::mem::read_memory(memory, read_ptr);
+    FifoOutput { pop_data: head, empty: empty, full: full, count: count }
+}
+
+// ---- Stage 10: the echo device
+entity echo(clk: clock, rst: bool, divisor: uint<16>, rx: bool) -> bool {
+    let received = inst uart_rx(clk, rst, divisor, rx);
+    let byte = received.data;
+    let upper: uint<8> = if byte >= 97 && byte <= 122 { trunc(byte - 32) } else { byte };
+    decl buffered, sender;
+    let buffered = inst fifo(clk, rst, received.valid, upper, !buffered.empty && sender.ready);
+    let sender = inst uart_tx(clk, rst, divisor, buffered.pop_data, !buffered.empty);
+    sender.tx
+}

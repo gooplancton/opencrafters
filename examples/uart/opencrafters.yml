@@ -1,0 +1,6 @@
+# OpenCrafters settings for this course.
+#
+# Tests run in Docker so you don't need to install a simulator: the image has
+# Icarus Verilog, Verilator and Python, plus the Spade compiler for Spade.
+# With those tools installed locally, OPENCRAFTERS_RUNNER=native works too.
+runner: docker

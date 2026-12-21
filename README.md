@@ -60,7 +60,7 @@ To rebuild the archives for an existing tag, open **Actions → Release → Run 
 ```bash
 git clone https://github.com/gooplancton/opencrafters   # for the example courses
 cd opencrafters
-opencrafters serve examples/calculator examples/fast-decoder examples/tick-to-trade
+opencrafters serve examples/calculator examples/fast-decoder examples/tick-to-trade examples/uart
 ```
 
 Open http://localhost:4000, pick **Build your own calculator** and a language, then follow the setup page:
@@ -141,6 +141,7 @@ Set `OPENCRAFTERS_HOME` to keep data somewhere other than `~/.opencrafters`.
 A course is a directory in the [course-sdk](https://github.com/codecrafters-io/course-sdk) format. Two complete examples ship with this repository:
 
 - [`examples/calculator`](examples/calculator): a small course (5 stages; Go, JavaScript and Python) with a bash tester.
+- [`examples/uart`](examples/uart): **Build your own UART**, a 10-stage beginner hardware course in **SystemVerilog** or **[Spade](https://spade-lang.org)**: combinational logic, registers, clock dividers, shift registers, state machines, a UART transmitter and receiver, and a FIFO. Designs are simulated cycle by cycle with Icarus Verilog (and linted with Verilator) in Docker, and failures come with a waveform, drawn as text in your terminal and as a timing diagram in the web app.
 - [`examples/tick-to-trade`](examples/tick-to-trade): **Build your own tick-to-trade engine**, a 13-stage Rust course: a trading engine that reacts to UDP market data with binary orders over TCP, then gets fast (latency percentiles, busy polling, kernel timestamps) and tunes Linux (CPU pinning, `SCHED_FIFO`, `mlockall`, no page faults, huge pages). Its tests run in Docker, so it works on macOS too. Its tester is Rust and checks the OS stages through `/proc`.
 - [`examples/fast-decoder`](examples/fast-decoder): **Build your own FAST decoder**, a 21-stage Rust course that goes from reading pcap files through Ethernet, IPv4 and UDP headers to decoding FIX/FAST market data (presence maps, templates, field operators and repeating groups). Its tester is Python 3 (standard library only) and generates new random captures on every run.
 
@@ -184,6 +185,8 @@ A tester is a directory with an executable `test.sh`. OpenCrafters runs it from 
 | `CODECRAFTERS_REPOSITORY_DIR` | the code under test |
 | `CODECRAFTERS_TEST_CASES_JSON` | `[{"slug": "ba7", "tester_log_prefix": "tester::#BA7", "title": "Stage #2 (ba7): Basic arithmetic"}, ...]`: the current stage, then earlier stages |
 | `TESTER_DIR` | the tester directory |
+
+Testers can also embed waveforms for the web app in their output: an `ESC ] 7777 ; <base64 JSON> BEL` escape sequence (invisible in terminals) is drawn as a timing diagram, and text between `ESC ] 7778 ; hide BEL` and `ESC ] 7778 ; show BEL` is only shown in terminals. See `examples/uart/tester/sim.py` for the JSON format.
 
 The tester exits 0 when every test case passed. This is the protocol CodeCrafters testers (built with [tester-utils](https://github.com/codecrafters-io/tester-utils)) already implement. The calculator's tester is plain bash (`tester/lib.sh`) and is a good starting point for new courses.
 

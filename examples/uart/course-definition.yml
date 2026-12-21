@@ -1,0 +1,88 @@
+slug: "uart"
+name: "Build your own UART"
+short_name: "UART"
+release_status: "beta"
+
+description_md: |-
+  Your first steps in digital hardware design. You'll describe circuits that run in parallel on
+  every clock edge, simulate them cycle by cycle, and build up to a UART: the serial port that
+  every microcontroller and FPGA board uses to talk to the outside world.
+
+  Along the way you'll learn about combinational logic, registers, clock dividers, shift registers,
+  state machines and FIFOs.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn digital design: registers, state machines and serial protocols
+
+completion_percentage: 30
+
+languages:
+  - slug: "systemverilog"
+  - slug: "spade"
+
+marketing:
+  difficulty: easy
+  sample_extension_idea_title: "Parity and flow control"
+  sample_extension_idea_description: "A UART with parity bits and RTS/CTS hardware flow control"
+
+stages:
+  - slug: "gt1"
+    name: "Combinational logic"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll build your first circuit: a majority gate, with no clock and no memory.
+
+  - slug: "ct2"
+    name: "Registers"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll build a counter, and learn how registers give a circuit memory.
+
+  - slug: "tk3"
+    name: "Clock dividers"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll generate a pulse every N cycles: the heartbeat of a serial port.
+
+  - slug: "ed4"
+    name: "Edge detection"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll detect when a signal changes by remembering its previous value.
+
+  - slug: "sh5"
+    name: "Shift registers"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll turn a stream of bits into a byte with a shift register.
+
+  - slug: "tx6"
+    name: "UART transmitter"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll write your first state machine: a UART transmitter.
+
+  - slug: "rx7"
+    name: "UART receiver"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll receive bytes by sampling every bit in its middle.
+
+  - slug: "fe8"
+    name: "Framing errors"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll detect frames whose stop bit is missing.
+
+  - slug: "ff9"
+    name: "FIFOs"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll build a FIFO buffer, the standard way to connect hardware blocks.
+
+  - slug: "ec1"
+    name: "An echo device"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll wire your receiver, FIFO and transmitter into a device that answers back.

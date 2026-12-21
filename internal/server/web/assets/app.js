@@ -89,16 +89,23 @@ class AnsiRenderer {
   render(chunk) {
     let text = this.carry + chunk;
     this.carry = "";
+    // Keep incomplete escape sequences (CSI, or OSC until its BEL) for the next chunk.
+    const osc = text.lastIndexOf("\x1b]");
+    if (osc >= 0 && text.indexOf("\x07", osc) < 0) { this.carry = text.slice(osc); text = text.slice(0, osc); }
     const partial = text.match(/\x1b(\[[0-9;]*)?$/);
-    if (partial) { this.carry = partial[0]; text = text.slice(0, partial.index); }
+    if (partial) { this.carry = partial[0] + this.carry; text = text.slice(0, partial.index); }
     let out = "";
     let last = 0;
-    const re = /\x1b\[([0-9;]*)([A-Za-z])/g;
+    const re = /\x1b\[([0-9;]*)([A-Za-z])|\x1b\](\d+);([^\x07]*)\x07/g;
     let m;
     while ((m = re.exec(text))) {
       out += this.span(text.slice(last, m.index));
       last = re.lastIndex;
       if (m[2] === "m") this.apply(m[1]);
+      // OSC 7777 carries a waveform (base64 JSON) emitted by hardware course testers.
+      if (m[3] === "7777") out += renderWaveform(m[4]);
+      // OSC 7778 hide/show: text meant for terminals only (e.g. a text waveform).
+      if (m[3] === "7778") this.hidden = m[4] === "hide";
     }
     out += this.span(text.slice(last));
     return out;
@@ -116,7 +123,7 @@ class AnsiRenderer {
     }
   }
   span(s) {
-    if (!s) return "";
+    if (!s || this.hidden) return "";
     const cls = [...this.classes, this.fg].filter(Boolean).join(" ");
     return cls ? `<span class="${cls}">${esc(s)}</span>` : esc(s);
   }
@@ -129,6 +136,74 @@ function stageGroups(c) {
     .map((g) => ({ ...g, stages: c.stages.filter((s) => (s.extension || "") === g.slug) }))
     .filter((g) => g.stages.length)
     .sort((a, b) => a.stages[0].number - b.stages[0].number);
+}
+
+// ---------------------------------------------------------------- waveforms
+
+// Renders {title, start, marker, signals: [{name, width, values, expected?}]}
+// as an SVG timing diagram. Values are numbers, or null for X/unknown.
+function renderWaveform(b64) {
+  let w;
+  try { w = JSON.parse(atob(b64)); } catch { return ""; }
+  const n = Math.max(...w.signals.map((sig) => sig.values.length), 1);
+  const nameW = 120, rowH = 30, top = 22;
+  const cw = Math.max(10, Math.min(34, Math.floor(820 / n)));
+  const width = nameW + n * cw + 10;
+  const height = top + w.signals.length * rowH + 8;
+  const x = (i) => nameW + i * cw;
+  const hex = (v, width) => (v === null ? "x" : width === 1 ? String(v) : v.toString(16));
+  let svg = "";
+
+  // Cycle axis.
+  const every = cw >= 24 ? 1 : cw >= 14 ? 5 : 10;
+  for (let i = 0; i < n; i++) {
+    const cycle = w.start + i;
+    if (cycle % every === 0) {
+      svg += `<line x1="${x(i)}" y1="${top - 4}" x2="${x(i)}" y2="${height}" class="wv-grid"/>`;
+      svg += `<text x="${x(i) + 2}" y="${top - 8}" class="wv-axis">${cycle}</text>`;
+    }
+  }
+  if (w.marker !== undefined && w.marker !== null) {
+    const mi = w.marker - w.start;
+    svg += `<rect x="${x(mi)}" y="${top - 4}" width="${cw}" height="${height - top + 4}" class="wv-marker"/>`;
+  }
+
+  w.signals.forEach((sig, r) => {
+    const y0 = top + r * rowH + 4, y1 = y0 + rowH - 10;
+    svg += `<text x="4" y="${(y0 + y1) / 2 + 4}" class="wv-name">${esc(sig.name)}${sig.width > 1 ? `[${sig.width - 1}:0]` : ""}</text>`;
+    // Mismatches with the expected values.
+    (sig.expected || []).forEach((e, i) => {
+      if (e !== null && e !== undefined && e !== sig.values[i]) {
+        svg += `<rect x="${x(i)}" y="${y0 - 2}" width="${cw}" height="${y1 - y0 + 4}" class="wv-bad"><title>cycle ${w.start + i}: expected ${hex(e, sig.width)}, got ${hex(sig.values[i], sig.width)}</title></rect>`;
+      }
+    });
+    if (sig.width === 1) {
+      let d = "";
+      sig.values.forEach((v, i) => {
+        if (v === null) {
+          svg += `<rect x="${x(i)}" y="${y0}" width="${cw}" height="${y1 - y0}" class="wv-x"><title>cycle ${w.start + i}: x</title></rect>`;
+          return;
+        }
+        const y = v ? y0 : y1;
+        d += `${d ? "L" : "M"}${x(i)},${y}L${x(i + 1)},${y}`;
+      });
+      svg += `<path d="${d}" class="wv-bit"/>`;
+    } else {
+      // Buses: one hexagon per run of equal values.
+      let i = 0;
+      while (i < sig.values.length) {
+        let j = i;
+        while (j + 1 < sig.values.length && sig.values[j + 1] === sig.values[i]) j++;
+        const a = x(i), b = x(j + 1), s = Math.min(4, (b - a) / 3), mid = (y0 + y1) / 2;
+        const v = sig.values[i];
+        svg += `<path d="M${a},${mid}L${a + s},${y0}L${b - s},${y0}L${b},${mid}L${b - s},${y1}L${a + s},${y1}Z" class="${v === null ? "wv-x" : "wv-bus"}"><title>cycles ${w.start + i}-${w.start + j}: ${hex(v, sig.width)}</title></path>`;
+        const label = hex(v, sig.width);
+        if (b - a > label.length * 7 + 6) svg += `<text x="${(a + b) / 2}" y="${mid + 4}" class="wv-val">${label}</text>`;
+        i = j + 1;
+      }
+    }
+  });
+  return `<div class="wave"><div class="wave-title">${esc(w.title || "Waveform")}</div><div class="wave-scroll"><svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">${svg}</svg></div></div>`;
 }
 
 // ---------------------------------------------------------------- router
