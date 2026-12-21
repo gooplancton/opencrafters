@@ -26,7 +26,7 @@ Hardware blocks rarely produce and consume data at the same pace. A FIFO between
 A classic design is a 16-entry memory (an array of registers) with a read pointer and a write pointer that wrap around.
 
 {{#language_is_spade}}
-Return a struct with the fields `pop_data`, `empty`, `full`, `count`, in that order. A register can hold an array: `reg(clk) memory: [uint<8>; 16] = ...;`.
+Return a struct with the fields `pop_data`, `empty`, `full`, `count`, in that order. The standard library has memories: `inst std::mem::clocked_memory(clk, [(write_enable, address, value)])` writes on the clock edge, and `inst std::mem::read_memory(memory, address)` reads combinationally, which is just what first-word fall-through needs.
 {{/language_is_spade}}
 
 ### Tests

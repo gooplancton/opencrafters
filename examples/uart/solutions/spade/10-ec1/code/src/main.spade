@@ -30,7 +30,9 @@ fn bit(b: bool) -> uint<1> {
 }
 
 entity shift_in(clk: clock, rst: bool, bit_in: bool, shift: bool) -> uint<8> {
-    reg(clk) data: uint<8> reset(rst: 0) = if shift { bit(bit_in).concat(trunc(data >> 1)) } else { data };
+    decl data;
+    let lower: uint<7> = trunc(data >> 1);
+    reg(clk) data: uint<8> reset(rst: 0) = if shift { bit(bit_in).concat(lower) } else { data };
     data
 }
 
@@ -50,6 +52,11 @@ entity uart_tx(clk: clock, rst: bool, divisor: uint<16>, data: uint<8>, valid: b
     let last: uint<16> = trunc(divisor - 1);
     let stop: uint<1> = 1;
     let start: uint<1> = 0;
+    decl state;
+    let rest: uint<9> = match state {
+        TxState::Sending(frame, _, _) => trunc(frame >> 1),
+        TxState::Idle => 0,
+    };
     reg(clk) state reset(rst: TxState::Idle) = match state {
         TxState::Idle => if valid {
             TxState::Sending(stop.concat(data).concat(start), 10, last)
@@ -61,7 +68,7 @@ entity uart_tx(clk: clock, rst: bool, divisor: uint<16>, data: uint<8>, valid: b
         } else if bits_left == 1 {
             TxState::Idle
         } else {
-            TxState::Sending(stop.concat(trunc(frame >> 1)), trunc(bits_left - 1), last)
+            TxState::Sending(stop.concat(rest), trunc(bits_left - 1), last)
         },
     };
     match state {
@@ -99,7 +106,8 @@ entity uart_rx(clk: clock, rst: bool, divisor: uint<16>, rx: bool) -> RxOutput {
         RxState::Data(timer, index, data) => if timer != 0 {
             RxState::Data(trunc(timer - 1), index, data)
         } else {
-            let shifted: uint<8> = bit(rx).concat(trunc(data >> 1));
+            let lower: uint<7> = trunc(data >> 1);
+            let shifted: uint<8> = bit(rx).concat(lower);
             if index == 7 { RxState::Stop(last, shifted) } else { RxState::Data(last, trunc(index + 1), shifted) }
         },
         RxState::Stop(timer, data) => if timer != 0 { RxState::Stop(trunc(timer - 1), data) } else { RxState::Idle },
@@ -132,7 +140,8 @@ entity fifo(clk: clock, rst: bool, push: bool, push_data: uint<8>, pop: bool) ->
     let pop_amount: uint<5> = if do_pop { 1 } else { 0 };
     reg(clk) write_ptr: uint<4> reset(rst: 0) = if do_push { trunc(write_ptr + 1) } else { write_ptr };
     reg(clk) read_ptr: uint<4> reset(rst: 0) = if do_pop { trunc(read_ptr + 1) } else { read_ptr };
-    reg(clk) count: uint<5> reset(rst: 0) = trunc(count + push_amount - pop_amount);
+    let grown: uint<5> = trunc(count + push_amount); // at most 16
+    reg(clk) count: uint<5> reset(rst: 0) = trunc(grown - pop_amount);
     let memory: Memory<uint<8>, 16> = inst std::mem::clocked_memory(clk, [(do_push, write_ptr, push_data)]);
     let head = inst std::mem::read_memory(memory, read_ptr);
     FifoOutput { pop_data: head, empty: empty, full: full, count: count }

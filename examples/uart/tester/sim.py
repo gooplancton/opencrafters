@@ -213,7 +213,8 @@ class Simulation:
             f'      code = $fscanf(32\'h8000_0000, "{" ".join(["%h"] * n_in)}", {", ".join(f"in_{n}" for n, _ in self.inputs)});',
             f"      if (code != {n_in}) $finish;",
             "      #1;",
-            f'      $display("{" ".join(["%h"] * len(self.display))}", {", ".join(self.display)});',
+            # Packed outputs are printed in binary, so an unknown bit only affects its own field.
+            f'      $display("{" ".join(["%b" if self.unpack else "%h"] * len(self.display))}", {", ".join(self.display)});',
             "      $fflush(32'h8000_0001);",
             "      clk = 1'b1; #1; clk = 1'b0; #1;",
             "    end",
@@ -256,12 +257,11 @@ class Simulation:
             raise TestFailed("The simulation stopped unexpectedly (did your design call $finish?)")
         raw = line.split()
         if self.unpack:
-            bits = raw[0]
-            total = sum(w for _, w in self.unpack)
+            bits = raw[0]  # binary, most significant bit first
             outs, pos = {}, 0
-            binary = None if re.search(r"[xXzZ]", bits) else format(int(bits, 16), f"0{total}b")
             for name, width in self.unpack:
-                outs[name] = None if binary is None else int(binary[pos:pos + width], 2)
+                field = bits[pos:pos + width]
+                outs[name] = None if re.search(r"[xXzZ]", field) else int(field, 2)
                 pos += width
         else:
             outs = {name: (None if re.search(r"[xXzZ]", v) else int(v, 16)) for (name, _), v in zip(self.outputs, raw)}

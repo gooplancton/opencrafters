@@ -54,7 +54,7 @@ Spade enums can carry data, which makes state machines compact:
 ```spade
 enum TxState {
     Idle,
-    Sending { frame: uint<10>, bits_left: uint<4>, timer: uint<16> },
+    Sending{frame: uint<10>, bits_left: uint<4>, timer: uint<16>},
 }
 
 struct TxOutput {
@@ -65,11 +65,13 @@ struct TxOutput {
 entity uart_tx(clk: clock, rst: bool, divisor: uint<16>, data: uint<8>, valid: bool) -> TxOutput {
     reg(clk) state reset(rst: TxState::Idle) = match state {
         TxState::Idle => /* ... */,
-        TxState::Sending { frame, bits_left, timer } => /* ... */,
+        TxState::Sending(frame, bits_left, timer) => /* ... */,
     };
     // ...
 }
 ```
+
+Variants are built and matched positionally: `TxState::Sending(frame, 10, timer)`.
 
 When a unit has several outputs, return a struct: the tester reads its fields in the order of the ports table (`tx`, then `ready`).
 {{/language_is_spade}}

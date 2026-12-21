@@ -25,7 +25,13 @@ On a rising edge with `shift` high: `data` becomes `{bit_in, data[7:1]}`. Otherw
 In SystemVerilog, `{a, b}` concatenates bits and `data[7:1]` selects bits 7 down to 1.
 {{/language_is_systemverilog}}
 {{#language_is_spade}}
-In Spade, `data >> 1` shifts right, and `.concat()` joins integers (`x.concat(y)` puts `x` in the high bits).
+In Spade, `data >> 1` shifts right, and `.concat()` joins integers (`x.concat(y)` puts `x` in the high bits). Spade wants to know every width, so name intermediate values with their type, and use `decl` to refer to a register before the line that defines it:
+
+```spade
+decl data;
+let lower: uint<7> = trunc(data >> 1);
+reg(clk) data: uint<8> reset(rst: 0) = if shift { top_bit.concat(lower) } else { data };
+```
 {{/language_is_spade}}
 
 ### Tests

@@ -33,6 +33,8 @@ Instantiating an entity looks like this:
 ```spade
 let received = inst uart_rx(clk, rst, divisor, rx);
 ```
+
+The FIFO and the transmitter feed each other (the transmitter reads the FIFO's head, and the FIFO pops when the transmitter is ready), so declare them first with `decl buffered, sender;`.
 {{/language_is_spade}}
 
 ### Tests
