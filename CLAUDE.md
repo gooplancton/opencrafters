@@ -11,7 +11,7 @@ make clean                         # remove the binary
 ```
 
 ```bash
-./opencrafters serve                         # web app + git server on :4000, with every course in examples/
+./opencrafters serve examples/calculator     # web app + git server on :4000
 ./opencrafters serve https://github.com/codecrafters-io/build-your-own-redis   # install + serve
 ./opencrafters test [--previous]             # from inside a player's repo clone
 ./opencrafters submit
@@ -33,8 +33,6 @@ There are no Go unit tests. Verify changes by running `opencrafters course test 
 Courses can opt into Docker with `opencrafters.yml` (`runner: docker`, plus allow-listed capabilities), loaded into `course.Course.Config`. `tester.Execute` dispatches on `Course.Runner()` (overridable with `OPENCRAFTERS_RUNNER`). `docker.go` builds `opencrafters/<course>-<lang>` from the course Dockerfile plus a tester layer (running `tester/build.sh`), then runs `init.sh` in the container with the code streamed as a tarball on stdin. Nothing is bind-mounted, so it works with Colima and Docker Desktop. Code is always extracted with fresh mtimes (`tar -m`) so incremental builds never keep a stale binary.
 
 **`internal/install`**: installs courses from a git URL, GitHub `owner/repo` or local path into `$OPENCRAFTERS_HOME/courses` (clone, or `git pull --ff-only` if already installed from the same URL; local paths are symlinked) and fetches a missing tester. Used by `serve`, `course add` and `POST /api/courses` (the catalog's "Add a challenge" form).
-
-**`examples/`**: the example courses, embedded in the binary by `examples/examples.go` (a new example course must be added to its `//go:embed` list). `install.ExampleDirs` serves the checkout's `examples/` when `serve` runs inside the repository (live edits), and otherwise unpacks the embedded copies to `$OPENCRAFTERS_HOME/examples` (re-unpacked when their content hash changes; executable bits are restored for `*.sh` and shebang files). Keep build output out of course directories (the tick-to-trade tester builds into `~/.cache/opencrafters-testers/`), or it gets embedded.
 
 **`internal/store`**: JSON persistence in `$OPENCRAFTERS_HOME/state.json` (repos, progress, submissions) plus `logs/<submission>.log`.
 
