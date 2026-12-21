@@ -1,0 +1,682 @@
+// OpenCrafters web app: a small single-page app with no build step.
+
+const $app = document.getElementById("app");
+
+// ---------------------------------------------------------------- helpers
+
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+function timeAgo(iso) {
+  if (!iso) return "";
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 45) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return `${Math.round(s / 86400)}d ago`;
+}
+
+const DIFFICULTY = {
+  very_easy: ["Very easy", "chip-green"],
+  easy: ["Easy", "chip-green"],
+  medium: ["Medium", "chip-amber"],
+  hard: ["Hard", "chip-red"],
+};
+const difficultyChip = (d) => {
+  if (!d) return "";
+  const [label, cls] = DIFFICULTY[d] || [d, ""];
+  return `<span class="chip ${cls}">${esc(label)}</span>`;
+};
+
+const LANG_COLORS = {
+  python: "#ffd43b", javascript: "#f7df1e", typescript: "#5aa9ff", go: "#4dd0e1", rust: "#f4a37b",
+  ruby: "#ff6b6b", java: "#f0a35e", c: "#a8b9cc", cpp: "#7fb0e0", csharp: "#b48cff", kotlin: "#c792ea",
+  haskell: "#b39ddb", elixir: "#c792ea", zig: "#f7a41d", php: "#9fa8da", swift: "#ff8a65",
+};
+const langBadge = (l) =>
+  `<span class="lang-badge" style="background:${LANG_COLORS[l.slug] || "#9aa1b5"}">${esc(l.slug.slice(0, 2).toUpperCase())}</span>`;
+
+const COURSE_COLORS = ["#7c5cff", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#14b8a6"];
+const courseColor = (slug) => COURSE_COLORS[[...slug].reduce((a, c) => a + c.charCodeAt(0), 0) % COURSE_COLORS.length];
+
+function toast(html, kind = "") {
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`;
+  el.innerHTML = html;
+  document.getElementById("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+
+function cmdBlock(lines) {
+  const text = lines.join("\n");
+  const html = lines.map((l) => `<span class="prompt">$ </span>${esc(l)}`).join("\n");
+  return `<div class="cmd"><pre>${html}</pre><button class="btn btn-sm copy" data-copy="${esc(text)}">Copy</button></div>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const copy = e.target.closest("[data-copy]");
+  if (copy) {
+    try {
+      await navigator.clipboard.writeText(copy.dataset.copy);
+      copy.textContent = "Copied!";
+    } catch {
+      copy.textContent = "Press Ctrl+C";
+    }
+    setTimeout(() => (copy.textContent = "Copy"), 1500);
+    return;
+  }
+  const a = e.target.closest("a[href]");
+  if (a && a.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && !a.pathname.startsWith("/git/")) {
+    e.preventDefault();
+    navigate(a.pathname);
+  }
+});
+
+// ---------------------------------------------------------------- ANSI -> HTML
+
+class AnsiRenderer {
+  constructor() { this.classes = new Set(); this.fg = null; this.carry = ""; }
+  render(chunk) {
+    let text = this.carry + chunk;
+    this.carry = "";
+    const partial = text.match(/\x1b(\[[0-9;]*)?$/);
+    if (partial) { this.carry = partial[0]; text = text.slice(0, partial.index); }
+    let out = "";
+    let last = 0;
+    const re = /\x1b\[([0-9;]*)([A-Za-z])/g;
+    let m;
+    while ((m = re.exec(text))) {
+      out += this.span(text.slice(last, m.index));
+      last = re.lastIndex;
+      if (m[2] === "m") this.apply(m[1]);
+    }
+    out += this.span(text.slice(last));
+    return out;
+  }
+  apply(params) {
+    for (const p of (params || "0").split(";").map(Number)) {
+      if (p === 0) { this.classes.clear(); this.fg = null; }
+      else if (p === 1) this.classes.add("a-b");
+      else if (p === 2) this.classes.add("a-d");
+      else if (p === 3) this.classes.add("a-i");
+      else if (p === 4) this.classes.add("a-u");
+      else if (p === 22) { this.classes.delete("a-b"); this.classes.delete("a-d"); }
+      else if (p === 39) this.fg = null;
+      else if ((p >= 30 && p <= 37) || (p >= 90 && p <= 97)) this.fg = `fg-${p}`;
+    }
+  }
+  span(s) {
+    if (!s) return "";
+    const cls = [...this.classes, this.fg].filter(Boolean).join(" ");
+    return cls ? `<span class="${cls}">${esc(s)}</span>` : esc(s);
+  }
+}
+
+// ---------------------------------------------------------------- router
+
+const routes = [
+  [/^\/$/, catalogPage],
+  [/^\/courses\/([^/]+)\/?$/, coursePage],
+  [/^\/repos\/([^/]+)\/?$/, repoIndexPage],
+  [/^\/repos\/([^/]+)\/setup\/?$/, setupPage],
+  [/^\/repos\/([^/]+)\/stages\/([^/]+)\/?$/, stagePage],
+];
+
+let routeToken = 0;
+
+function navigate(path, replace = false) {
+  if (replace) history.replaceState(null, "", path);
+  else history.pushState(null, "", path);
+  route();
+}
+window.addEventListener("popstate", route);
+
+async function route() {
+  const token = ++routeToken;
+  const path = location.pathname;
+  for (const [re, page] of routes) {
+    const m = path.match(re);
+    if (m) {
+      try {
+        await page(token, ...m.slice(1).map(decodeURIComponent));
+      } catch (err) {
+        if (token === routeToken) $app.innerHTML = `<div class="container"><div class="alert alert-red">${esc(err.message)}</div></div>`;
+      }
+      window.scrollTo(0, 0);
+      return;
+    }
+  }
+  leaveRepo();
+  $app.innerHTML = `<div class="container empty"><h2>Page not found</h2><a href="/">Back to the catalog</a></div>`;
+}
+
+// ---------------------------------------------------------------- catalog
+
+async function catalogPage(token) {
+  leaveRepo();
+  document.title = "OpenCrafters";
+  $app.innerHTML = `<div class="loading">Loading courses…</div>`;
+  const [{ courses, errors }, repos] = await Promise.all([api("/api/courses"), api("/api/repos")]);
+  if (token !== routeToken) return;
+
+  const repoCards = repos.map((r) => {
+    const done = Object.keys(r.completed_stages).length;
+    const pct = r.course.stage_count ? Math.round((done / r.course.stage_count) * 100) : 0;
+    return `
+      <a class="card repo-card" href="/repos/${esc(r.id)}">
+        <div class="row">${langBadge(r.language)}<span class="title">${esc(r.course.name)}</span><span class="spacer"></span><span class="chip">${esc(r.language.name)}</span></div>
+        <div class="progress"><div style="width:${pct}%"></div></div>
+        <div class="row faint" style="font-size:13px"><span>${done} / ${r.course.stage_count} stages</span><span class="spacer"></span><span>${r.last_push_at ? "pushed " + timeAgo(r.last_push_at) : "not pushed yet"}</span></div>
+      </a>`;
+  });
+
+  const courseCards = courses.map((c) => `
+    <a class="card course-card" href="/courses/${esc(c.slug)}">
+      <div class="row">
+        <div class="course-icon" style="background:${courseColor(c.slug)}">${esc(c.short_name.slice(0, 1).toUpperCase())}</div>
+        <div><div class="eyebrow">Build your own</div><h3>${esc(c.short_name)}</h3></div>
+      </div>
+      <div class="desc">${c.short_description_html}</div>
+      <div class="row">
+        ${difficultyChip(c.difficulty)}
+        <span class="chip">${c.stages.length} stages</span>
+        ${c.release_status && c.release_status !== "live" ? `<span class="chip chip-accent">${esc(c.release_status)}</span>` : ""}
+        <span class="spacer"></span>
+        <span class="lang-chips">${c.languages.slice(0, 5).map(langBadge).join("")}${c.languages.length > 5 ? `<span class="faint" style="font-size:12px">+${c.languages.length - 5}</span>` : ""}</span>
+      </div>
+    </a>`);
+
+  $app.innerHTML = `
+    <div class="container">
+      <div class="hero">
+        <div class="eyebrow">Challenges</div>
+        <h1>Become a better engineer by<br>building things from scratch.</h1>
+        <p>Pick a challenge, clone your repository and push your code. Every <code>git push</code> runs the tests and streams the results right back.</p>
+      </div>
+      ${errors.length ? `<div class="alert alert-amber">Some courses could not be loaded:<pre>${esc(errors.join("\n"))}</pre></div>` : ""}
+      ${repoCards.length ? `<h2 class="section-title">Continue building</h2><div class="grid">${repoCards.join("")}</div>` : ""}
+      <h2 class="section-title">All challenges</h2>
+      ${courseCards.length ? `<div class="grid">${courseCards.join("")}</div>` : `
+        <div class="card empty">
+          <h3>No courses loaded</h3>
+          <p>Start the server with a course directory, or install one:</p>
+          <div style="max-width:560px;margin:0 auto;text-align:left">${cmdBlock(["opencrafters serve path/to/course"])}${cmdBlock(["opencrafters course add https://github.com/codecrafters-io/build-your-own-grep"])}</div>
+        </div>`}
+    </div>`;
+}
+
+// ---------------------------------------------------------------- course overview
+
+async function coursePage(token, slug) {
+  leaveRepo();
+  $app.innerHTML = `<div class="loading">Loading…</div>`;
+  const [c, repos] = await Promise.all([api(`/api/courses/${slug}`), api(`/api/repos?course=${encodeURIComponent(slug)}`)]);
+  if (token !== routeToken) return;
+  document.title = `${c.name} · OpenCrafters`;
+
+  const groups = [{ slug: "", name: "Base stages", description_html: "" }, ...c.extensions]
+    .map((g) => ({ ...g, stages: c.stages.filter((s) => (s.extension || "") === g.slug) }))
+    .filter((g) => g.stages.length);
+
+  const stageGroups = groups.map((g) => `
+    <div class="stage-group">
+      <h3>${esc(g.name)}</h3>
+      ${g.slug ? `<div class="group-desc">${g.description_html}</div>` : `<div class="group-desc"></div>`}
+      <div class="card">
+        ${g.stages.map((s) => `
+          <div class="stage-row">
+            <div class="stage-num">${s.number}</div>
+            <div style="flex:1">
+              <div class="row"><span class="name">${esc(s.name)}</span><span class="spacer"></span>${difficultyChip(s.difficulty)}</div>
+              <div class="marketing">${s.marketing_html}</div>
+            </div>
+          </div>`).join("")}
+      </div>
+    </div>`).join("");
+
+  let selected = c.languages[0]?.slug;
+  $app.innerHTML = `
+    <div class="container">
+      <a href="/" class="faint" style="font-size:14px">← All challenges</a>
+      <div class="course-layout" style="margin-top:14px">
+        <div>
+          <div class="course-head">
+            <div class="row">${difficultyChip(c.difficulty)}${c.release_status ? `<span class="chip">${esc(c.release_status)}</span>` : ""}</div>
+            <h1>${esc(c.name)}</h1>
+            <div class="desc prose">${c.description_html}</div>
+            <div class="stats">
+              <div class="stat"><b>${c.stages.length}</b><span>stages</span></div>
+              <div class="stat"><b>${c.extensions.length}</b><span>extensions</span></div>
+              <div class="stat"><b>${c.languages.length}</b><span>languages</span></div>
+              ${c.completion_percentage ? `<div class="stat"><b>${c.completion_percentage}%</b><span>completion rate</span></div>` : ""}
+            </div>
+          </div>
+          ${stageGroups}
+        </div>
+        <aside class="card card-pad start-card">
+          <h3>Start building</h3>
+          <div class="muted" style="font-size:14px">Choose a language. We'll create a git repository with starter code for you.</div>
+          ${c.tester_ready ? "" : `<div class="alert alert-amber" style="margin-top:14px">No tester is installed for this course yet, so pushes can't be tested.<pre>${esc(c.tester_error)}</pre></div>`}
+          ${c.languages.length ? `
+            <div class="lang-grid">
+              ${c.languages.map((l) => `<button class="lang-option ${l.slug === selected ? "selected" : ""}" data-lang="${esc(l.slug)}">${langBadge(l)}${esc(l.name)}</button>`).join("")}
+            </div>
+            <button class="btn btn-primary" id="start" style="width:100%">Start ${esc(c.short_name)} challenge →</button>`
+          : `<div class="alert alert-amber" style="margin-top:14px">This course has no starter code yet. Run <code>opencrafters course compile</code> in the course directory.</div>`}
+          ${repos.length ? `
+            <div class="resume-list">
+              <div class="eyebrow">Your repositories</div>
+              ${repos.map((r) => `<a class="resume-item" href="/repos/${esc(r.id)}">${langBadge(r.language)}<span>${esc(r.language.name)}</span><span class="spacer"></span><span class="faint" style="font-size:13px">${Object.keys(r.completed_stages).length}/${r.course.stage_count}</span></a>`).join("")}
+            </div>` : ""}
+        </aside>
+      </div>
+    </div>`;
+
+  $app.querySelectorAll(".lang-option").forEach((b) =>
+    b.addEventListener("click", () => {
+      selected = b.dataset.lang;
+      $app.querySelectorAll(".lang-option").forEach((x) => x.classList.toggle("selected", x === b));
+    }));
+  $app.querySelector("#start")?.addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = "Creating repository…";
+    try {
+      const repo = await api("/api/repos", { method: "POST", body: JSON.stringify({ course: c.slug, language: selected }) });
+      navigate(`/repos/${repo.id}/setup`);
+    } catch (err) {
+      toast(esc(err.message), "err");
+      e.target.disabled = false;
+      e.target.textContent = `Start ${c.short_name} challenge →`;
+    }
+  });
+}
+
+// ---------------------------------------------------------------- repo pages
+
+// Shared state while viewing one repository.
+const ctx = {
+  repo: null,
+  course: null,
+  events: null,
+  page: null, // { kind: "setup" } | { kind: "stage", slug }
+  log: null,  // { subId, bytes, renderer, pending, loading }
+};
+
+function leaveRepo() {
+  if (ctx.events) ctx.events.close();
+  Object.assign(ctx, { repo: null, course: null, events: null, page: null, log: null });
+}
+
+async function enterRepo(token, id) {
+  if (ctx.repo?.id === id) return true;
+  leaveRepo();
+  $app.innerHTML = `<div class="loading">Loading…</div>`;
+  const repo = await api(`/api/repos/${id}`);
+  const course = await api(`/api/courses/${repo.course.slug}`);
+  if (token !== routeToken) return false;
+  Object.assign(ctx, { repo, course });
+  ctx.events = new EventSource(`/api/repos/${id}/events`);
+  ctx.events.onmessage = (e) => onEvent(JSON.parse(e.data));
+  ctx.events.onopen = () => refreshRepo(); // resync after reconnects
+  $app.innerHTML = `<div class="repo-layout"><aside class="sidebar" id="sidebar"></aside><section class="repo-main" id="main"></section></div>`;
+  return true;
+}
+
+async function refreshRepo() {
+  if (!ctx.repo) return;
+  try {
+    ctx.repo = await api(`/api/repos/${ctx.repo.id}`);
+    renderSidebar();
+  } catch {}
+}
+
+const stageStatus = (s) => {
+  const r = ctx.repo;
+  if (r.completed_stages[s.slug]) return "done";
+  if (r.current_stage === s.slug) return "current";
+  const cur = ctx.course.stages.find((x) => x.slug === r.current_stage);
+  return cur && s.number < cur.number ? "done" : "locked";
+};
+
+function renderSidebar() {
+  const el = document.getElementById("sidebar");
+  if (!el || !ctx.repo) return;
+  const { repo, course } = ctx;
+  const done = Object.keys(repo.completed_stages).length;
+  const pct = Math.round((done / course.stages.length) * 100);
+  const groups = [{ slug: "", name: "Base stages" }, ...course.extensions]
+    .map((g) => ({ ...g, stages: course.stages.filter((s) => (s.extension || "") === g.slug) }))
+    .filter((g) => g.stages.length);
+  const active = ctx.page?.kind === "stage" ? ctx.page.slug : ctx.page?.kind;
+
+  el.innerHTML = `
+    <a class="course-link" href="/courses/${esc(course.slug)}">${esc(course.name)}</a>
+    <div class="meta row">${langBadge(repo.language)}<span class="muted" style="font-size:13px">${esc(repo.language.name)}</span></div>
+    <div class="progress-wrap">
+      <div class="progress-label"><span>Progress</span><span>${done} / ${course.stages.length}</span></div>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+    </div>
+    <div class="side-group">
+      <a class="side-item ${active === "setup" ? "active" : ""}" href="/repos/${esc(repo.id)}/setup">
+        <span class="side-icon ${repo.setup_complete ? "done" : "current"}">${repo.setup_complete ? "✓" : "•"}</span>Repository setup
+      </a>
+    </div>
+    ${groups.map((g) => `
+      <div class="side-group">
+        <div class="eyebrow">${esc(g.name)}</div>
+        ${g.stages.map((s) => {
+          const st = stageStatus(s);
+          return `<a class="side-item ${st === "locked" ? "locked" : ""} ${active === s.slug ? "active" : ""}" href="/repos/${esc(repo.id)}/stages/${esc(s.slug)}">
+            <span class="side-icon ${st}">${st === "done" ? "✓" : s.number}</span>${esc(s.name)}</a>`;
+        }).join("")}
+      </div>`).join("")}
+    <div class="sidebar-footer">
+      <button class="btn btn-ghost btn-sm" data-copy="${esc(repo.clone_url)}" style="justify-content:flex-start">Copy clone URL</button>
+      <button class="btn btn-ghost btn-sm btn-danger" id="delete-repo" style="justify-content:flex-start">Delete repository</button>
+    </div>`;
+
+  el.querySelector("#delete-repo").addEventListener("click", async () => {
+    if (!confirm(`Delete this repository and all its progress? Your local clone is not affected.`)) return;
+    await api(`/api/repos/${repo.id}`, { method: "DELETE" });
+    leaveRepo();
+    navigate(`/courses/${course.slug}`);
+  });
+}
+
+async function repoIndexPage(token, id) {
+  if (!(await enterRepo(token, id))) return;
+  navigate(ctx.repo.setup_complete ? `/repos/${id}/stages/${ctx.repo.current_stage}` : `/repos/${id}/setup`, true);
+}
+
+// ---------------------------------------------------------------- setup
+
+async function setupPage(token, id) {
+  if (!(await enterRepo(token, id))) return;
+  ctx.page = { kind: "setup" };
+  ctx.log = null;
+  document.title = `Setup · ${ctx.course.name}`;
+  renderSidebar();
+  renderSetup();
+}
+
+function renderSetup() {
+  const { repo, course } = ctx;
+  const first = course.stages[0];
+  document.getElementById("main").innerHTML = `
+    <div class="stage-head">
+      <div class="eyebrow">Getting started</div>
+      <h1>Set up your repository</h1>
+      <p class="muted">We've created a git repository with ${esc(repo.language.name)} starter code. You'll push to it to run tests.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num ${repo.setup_complete ? "done" : ""}">${repo.setup_complete ? "✓" : 1}</div>
+        <div class="card card-pad">
+          <h3>Clone the repository</h3>
+          <div class="muted" style="font-size:14px">Run these commands in your terminal.</div>
+          ${cmdBlock([`git clone ${repo.clone_url} ${repo.clone_dir}`, `cd ${repo.clone_dir}`])}
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num ${repo.setup_complete ? "done" : ""}">${repo.setup_complete ? "✓" : 2}</div>
+        <div class="card card-pad">
+          <h3>Push an empty commit</h3>
+          <div class="muted" style="font-size:14px">When you push, OpenCrafters runs the tests and streams the results back to your terminal.</div>
+          ${cmdBlock([`git commit --allow-empty -m 'test'`, `git push origin master`])}
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num ${repo.setup_complete ? "done" : ""}">${repo.setup_complete ? "✓" : 3}</div>
+        <div class="card card-pad">
+          ${repo.setup_complete
+            ? `<div class="listening ok"><span class="dot"></span>Git push received!</div>
+               <p class="muted" style="font-size:14px;margin:8px 0 14px">Your repository is ready. Time to start the first stage.</p>
+               <a class="btn btn-primary" href="/repos/${esc(repo.id)}/stages/${esc(first.slug)}">Continue to Stage #1: ${esc(first.name)} →</a>`
+            : `<div class="listening"><span class="dot pulse"></span>Listening for a git push…</div>
+               <p class="muted" style="font-size:14px;margin:8px 0 0">This page updates automatically once your push arrives.</p>`}
+        </div>
+      </div>
+    </div>`;
+}
+
+// ---------------------------------------------------------------- stage
+
+async function stagePage(token, id, slug) {
+  if (!(await enterRepo(token, id))) return;
+  const stage = ctx.course.stages.find((s) => s.slug === slug);
+  if (!stage) throw new Error(`Stage ${slug} not found`);
+  ctx.page = { kind: "stage", slug };
+  ctx.log = null;
+  document.title = `Stage #${stage.number}: ${stage.name} · ${ctx.course.name}`;
+  renderSidebar();
+
+  const main = document.getElementById("main");
+  main.innerHTML = `
+    <div id="stage-head"></div>
+    <div class="card card-pad"><div class="prose" id="instructions"><div class="faint">Loading instructions…</div></div></div>
+    <div id="runner"></div>`;
+  renderStageHead();
+  renderRunner();
+
+  const desc = await api(`/api/courses/${ctx.course.slug}/stages/${slug}?language=${encodeURIComponent(ctx.repo.language.slug)}`);
+  if (token !== routeToken) return;
+  document.getElementById("instructions").innerHTML = desc.description_html;
+}
+
+function viewedStage() {
+  return ctx.page?.kind === "stage" ? ctx.course.stages.find((s) => s.slug === ctx.page.slug) : null;
+}
+
+function renderStageHead() {
+  const el = document.getElementById("stage-head");
+  const stage = viewedStage();
+  if (!el || !stage) return;
+  const st = stageStatus(stage);
+  const ext = stage.extension && ctx.course.extensions.find((e) => e.slug === stage.extension);
+  const next = ctx.course.stages.find((s) => s.number === stage.number + 1);
+  const statusChip = { done: `<span class="chip chip-green">✓ Completed</span>`, current: `<span class="chip chip-accent">In progress</span>`, locked: `<span class="chip">Locked</span>` }[st];
+
+  let banner = "";
+  if (st === "done") {
+    banner = `
+      <div class="banner">
+        <div class="icon">✓</div>
+        <div style="flex:1"><b>You've completed this stage!</b><span class="muted" style="font-size:14px">${next ? "On to the next one." : `That was the last stage of ${esc(ctx.course.name)}. Congratulations!`}</span></div>
+        ${next ? `<a class="btn btn-primary" href="/repos/${esc(ctx.repo.id)}/stages/${esc(next.slug)}">Next: ${esc(next.name)} →</a>` : ""}
+      </div>`;
+  } else if (st === "locked") {
+    const cur = ctx.course.stages.find((s) => s.slug === ctx.repo.current_stage);
+    banner = `
+      <div class="banner locked">
+        <div class="icon">🔒</div>
+        <div style="flex:1"><b>This stage is locked</b><span class="muted" style="font-size:14px">You're previewing the instructions. Complete the earlier stages to unlock it.</span></div>
+        ${cur ? `<a class="btn" href="/repos/${esc(ctx.repo.id)}/stages/${esc(cur.slug)}">Go to Stage #${cur.number}</a>` : ""}
+      </div>`;
+  } else if (!ctx.repo.setup_complete) {
+    banner = `
+      <div class="banner locked">
+        <div class="icon">!</div>
+        <div style="flex:1"><b>Your repository isn't set up yet</b><span class="muted" style="font-size:14px">Clone it and push a commit to get started.</span></div>
+        <a class="btn" href="/repos/${esc(ctx.repo.id)}/setup">Repository setup</a>
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="stage-head">
+      <div class="row"><span class="chip">Stage #${stage.number}</span>${difficultyChip(stage.difficulty)}${ext ? `<span class="chip chip-accent">${esc(ext.name)}</span>` : ""}<span class="spacer"></span>${statusChip}</div>
+      <h1>${esc(stage.name)}</h1>
+    </div>
+    ${banner}`;
+}
+
+function stageSubmissions() {
+  const stage = viewedStage();
+  return stage ? ctx.repo.submissions.filter((s) => s.stage === stage.slug) : [];
+}
+
+const STATUS = {
+  listening: `<span class="status status-listening"><span class="dot pulse"></span>Listening for a git push…</span>`,
+  running: `<span class="status status-running"><span class="spinner"></span>Running tests…</span>`,
+  passed: `<span class="status status-passed"><span class="dot"></span>Tests passed</span>`,
+  failed: `<span class="status status-failed"><span class="dot"></span>Tests failed</span>`,
+  error: `<span class="status status-error"><span class="dot"></span>Error</span>`,
+};
+
+function subLabel(s) {
+  const what = s.kind === "push" ? `push ${s.commit ? s.commit.slice(0, 7) : ""}${s.commit_message ? ` “${s.commit_message.slice(0, 40)}”` : ""}` : "opencrafters test";
+  return `${what} · ${timeAgo(s.created_at)} · ${s.status}`;
+}
+
+// renderRunner draws the test runner card. It keeps showing the submission
+// whose log is loaded, unless a newer one has started for this stage.
+function renderRunner(selectId) {
+  const el = document.getElementById("runner");
+  const stage = viewedStage();
+  if (!el || !stage) return;
+  const st = stageStatus(stage);
+  if (st === "locked") { el.innerHTML = ""; return; }
+
+  const subs = stageSubmissions();
+  const shownId = selectId || ctx.log?.subId || subs[0]?.id;
+  const shown = subs.find((s) => s.id === shownId);
+  const status = shown ? shown.status : "listening";
+
+  el.innerHTML = `
+    <div class="card runner">
+      <div class="runner-head">
+        <h3>Test runner</h3>
+        ${STATUS[status] || ""}
+        <span class="spacer"></span>
+        ${subs.length > 1 ? `<select id="sub-select">${subs.map((s) => `<option value="${esc(s.id)}" ${s.id === shownId ? "selected" : ""}>${esc(subLabel(s))}</option>`).join("")}</select>`
+          : shown ? `<span class="faint" style="font-size:13px">${esc(subLabel(shown))}</span>` : ""}
+      </div>
+      <div class="terminal" id="terminal">${shown ? "" : `<div class="placeholder">${st === "done" ? "No test runs recorded for this stage." : "Logs from your next <code>git push</code> or <code>opencrafters test</code> will appear here, live."}</div>`}</div>
+      ${st === "current" ? `
+        <div class="runner-foot">
+          Commit your changes and push them to run the tests:
+          ${cmdBlock([`git commit -am "pass stage #${stage.number}"`, "git push origin master"])}
+          <div style="margin-top:10px">Or test your working tree without committing: <code>opencrafters test</code></div>
+        </div>` : ""}
+    </div>`;
+
+  el.querySelector("#sub-select")?.addEventListener("change", (e) => renderRunner(e.target.value));
+
+  if (shown) {
+    if (ctx.log?.subId === shown.id) {
+      // Re-attach the already-rendered log.
+      document.getElementById("terminal").innerHTML = ctx.log.html;
+      scrollTerminal(true);
+    } else {
+      loadLog(shown.id);
+    }
+  } else {
+    ctx.log = null;
+  }
+}
+
+async function loadLog(subId) {
+  const log = { subId, bytes: 0, html: "", renderer: new AnsiRenderer(), pending: [], loading: true };
+  ctx.log = log;
+  const res = await fetch(`/api/submissions/${subId}/logs`);
+  const buf = await res.arrayBuffer();
+  if (ctx.log !== log) return;
+  log.bytes = buf.byteLength;
+  appendLog(log, new TextDecoder().decode(buf));
+  log.loading = false;
+  for (const ev of log.pending) applyLogEvent(log, ev);
+  log.pending = [];
+  scrollTerminal(true);
+}
+
+function applyLogEvent(log, ev) {
+  if (log.loading) { log.pending.push(ev); return; }
+  const end = ev.offset + ev.length;
+  if (end <= log.bytes) return; // already have it
+  if (ev.offset > log.bytes) { loadLog(log.subId); return; } // missed something: reload
+  let data = ev.data;
+  if (ev.offset < log.bytes) {
+    data = new TextDecoder().decode(new TextEncoder().encode(ev.data).slice(log.bytes - ev.offset));
+  }
+  log.bytes = end;
+  appendLog(log, data);
+}
+
+function appendLog(log, text) {
+  const html = log.renderer.render(text);
+  log.html += html;
+  const term = document.getElementById("terminal");
+  if (!term || ctx.log !== log) return;
+  const atBottom = term.scrollHeight - term.scrollTop - term.clientHeight < 40;
+  if (term.querySelector(".placeholder")) term.innerHTML = "";
+  term.insertAdjacentHTML("beforeend", html);
+  if (atBottom) scrollTerminal(true);
+}
+
+function scrollTerminal(force) {
+  const term = document.getElementById("terminal");
+  if (term && force) term.scrollTop = term.scrollHeight;
+}
+
+// ---------------------------------------------------------------- live events
+
+function upsertSubmission(sub) {
+  const list = ctx.repo.submissions;
+  const i = list.findIndex((s) => s.id === sub.id);
+  if (i >= 0) list[i] = sub;
+  else list.unshift(sub);
+}
+
+function onEvent(ev) {
+  if (!ctx.repo || ev.repo_id !== ctx.repo.id) return;
+
+  if (ev.type === "log") {
+    if (ctx.log?.subId === ev.submission_id) applyLogEvent(ctx.log, ev);
+    return;
+  }
+
+  if (ev.type === "submission") {
+    const sub = ev.submission;
+    const isNew = !ctx.repo.submissions.some((s) => s.id === sub.id);
+    upsertSubmission(sub);
+    const stage = viewedStage();
+    if (stage && sub.stage === stage.slug) {
+      if (isNew) {
+        // Follow the new run live.
+        ctx.log = { subId: sub.id, bytes: 0, html: "", renderer: new AnsiRenderer(), pending: [], loading: false };
+        renderRunner(sub.id);
+      } else if (ctx.log?.subId === sub.id) {
+        renderRunner(sub.id);
+      }
+    }
+    if (sub.status !== "running") {
+      const s = ctx.course.stages.find((x) => x.slug === sub.stage);
+      const name = s ? `Stage #${s.number}: ${esc(s.name)}` : esc(sub.stage);
+      if (sub.status === "passed") toast(`<b>Tests passed</b><br><span class="muted">${name}</span>`, "ok");
+      else if (sub.status === "failed") toast(`<b>Tests failed</b><br><span class="muted">${name}</span>`, "err");
+    }
+    return;
+  }
+
+  if (ev.type === "repo") {
+    const wasSetup = ctx.repo.setup_complete;
+    ctx.repo = { ...ev.repo, submissions: ctx.repo.submissions, clone_url: ctx.repo.clone_url };
+    renderSidebar();
+    if (ctx.page?.kind === "setup" && wasSetup !== ctx.repo.setup_complete) renderSetup();
+    if (ctx.page?.kind === "stage") {
+      renderStageHead();
+      renderRunner();
+    }
+  }
+}
+
+route();

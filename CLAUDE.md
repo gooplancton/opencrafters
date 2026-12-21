@@ -10,38 +10,40 @@ make                               # same as above
 make clean                         # remove the binary
 ```
 
-Run the CLI from inside a challenge directory (or any subdirectory — it walks up to find `opencrafters.yml`):
-
 ```bash
-./opencrafters                         # launch interactive TUI
-./opencrafters test [--step id] [--language lang] [--only]
-./opencrafters info [--step id]
-./opencrafters set-language <lang>
+./opencrafters serve examples/calculator     # web app + git server on :4000
+./opencrafters test [--previous]             # from inside a player's repo clone
+./opencrafters submit
+./opencrafters course check|compile|test     # from inside a course directory
+./opencrafters course add <url|path>
+./opencrafters course fetch-tester [dir]
 ```
 
-There are no Go unit tests in this repo. Challenge correctness is verified by running the bash test scripts against an actual solution binary.
+Set `OPENCRAFTERS_HOME` to a scratch directory when experimenting so you don't touch `~/.opencrafters`.
+
+There are no Go unit tests. Verify changes by running `opencrafters course test all` in `examples/calculator` and by playing a course end to end: `serve`, create a repo in the browser (or `POST /api/repos`), clone it, push.
 
 ## Architecture
 
-The codebase has three layers:
+**`internal/course`**: loads courses in the CodeCrafters course-sdk format (`course-definition.yml`, `stage_descriptions/`, `starter_templates/`, `compiled_starters/`, `solutions/`). Renders stage descriptions (mustache via `cbroglie/mustache`, then goldmark). `CompileStarter` and `CompileFirstStageSolution` port course-sdk's compilers (template rendering, `.gitignore` merging, `your_program.sh` generation, the "Uncomment the" uncommenter).
 
-**`internal/state`** — Data types and loading. `Load()` walks up the filesystem from cwd to find `opencrafters.yml`, parses it along with the progression file, and returns `*AppState`. `AppState` holds `*ChallengeConfig` and `*Progression` plus path context. Key methods on `*AppState`: `StepByID`, `StepsUpTo`, `EffectiveLanguage`, `CompleteStep`, `SaveProgression`.
+**`internal/tester`**: `Run` executes a tester using the CodeCrafters tester protocol (`test.sh` with `CODECRAFTERS_REPOSITORY_DIR`, `CODECRAFTERS_TEST_CASES_JSON`, `TESTER_DIR`), after running `.codecrafters/compile.sh` and copying `.codecrafters/run.sh` to `your_program.sh`. `Resolve` finds a course's tester (`<course>/tester/` or `$OPENCRAFTERS_HOME/testers/<slug>`); `Fetch` downloads/builds `codecrafters-io/<slug>-tester`.
 
-**`internal/actions`** — Stateless business logic, depends only on `*state.AppState` and `io.Writer`. `RunTest` runs test scripts sequentially (with regression checks via `StepsUpTo`) and advances progression on success. `BuildTestCmd` builds a chained `bash -c "... && ..."` command designed for `tea.ExecProcess` — it inherits the terminal so output flows naturally. `SetLanguage` updates and saves progression.
+**`internal/store`**: JSON persistence in `$OPENCRAFTERS_HOME/state.json` (repos, progress, submissions) plus `logs/<submission>.log`.
 
-**`cmd/`** — Thin cobra wrappers. Each command calls `state.Load()` then delegates to `actions`. The root command (`RunE`) launches `tui.Start()` when invoked with no subcommand.
+**`internal/gitrepo`**: creates bare repos from starter code, installs the `post-receive` hook (which calls `opencrafters hook post-receive`), exports commits, and serves repos through `git http-backend` (CGI) with per-write flushing so hook output streams to the pusher.
 
-**`internal/tui`** — Bubbletea TUI. Three files: `tui.go` (root model, message types, page routing), `overview.go` (challenge info + step list), `step.go` (step detail + hint toggle + test runner). The TUI uses `tea.ExecProcess(BuildTestCmd(...), callback)` to suspend the TUI, run tests with full terminal I/O, then resume and deliver a `testFinishedMsg`. Styling lives in `styles.go` (lipgloss adaptive colors).
+**`internal/server`**: HTTP server. `api.go` has the JSON API, `runner.go` runs submissions (per-repo lock, log fan-out to file + HTTP stream + SSE, progression), `events.go` is the SSE hub. The web UI is a no-build vanilla JS SPA in `web/` embedded with `go:embed`; `app.js` handles routing, live logs (byte offsets keep SSE chunks and fetched logs in sync) and ANSI rendering.
 
-## Challenge format
-
-Challenges live in any directory containing `opencrafters.yml`. The `.opencrafters/` subdirectory holds `progression.yml` and the `tests/` bash scripts. The `PROGRAM` env var is set to the absolute path of the player's executable before each test script runs.
-
-Test scripts must use `printf '%s\n' "$input" | $PROGRAM 2>&1` (not `echo -e`) and exit non-zero when any case fails. Each script should include regression cases from all prior steps. See `.claude/commands/challenge.md` for the full schema reference and test script template — use `/challenge` to generate or extend a challenge.
+**`cmd/`**: cobra commands. `serve` writes `$OPENCRAFTERS_HOME/server.json` so the git hook and `opencrafters test` can find the server. `test` derives the server and repo id from the `origin` remote URL (`http://host/git/<id>.git`) and uploads a tarball of the working tree.
 
 ## Key design decisions
 
-- `io.Writer` abstraction in `RunTest` lets the same logic work in CLI (writes to `os.Stdout`) and was considered for TUI (ultimately `BuildTestCmd` + `tea.ExecProcess` is used instead, for natural terminal I/O).
-- `BuildTestCmd` chains scripts with `&&` so the overall exit code reflects the full suite; `tea.ExecProcess` delivers the exit code back as `testFinishedMsg.processErr`.
-- Progression is always saved to disk immediately after a step completes (`SaveProgression`), whether from the CLI or TUI.
-- The TUI uses `tea.WithAltScreen()` and suspends (not embeds) the test runner, keeping the test output in the normal terminal scroll buffer.
+- Pushes are always accepted (post-receive, not pre-receive), like CodeCrafters; the hook only reports test results.
+- The server owns all state and runs all tests: the hook and `opencrafters test` are thin HTTP clients that stream the response body, with the outcome in the `X-Opencrafters-Status` HTTP trailer.
+- A push runs the current stage first, then all earlier stages as regression tests. Passing marks every tested stage complete and advances to the next stage. `opencrafters test` never changes progress.
+- Tests run natively (no Docker). Courses are re-read from disk on every request.
+
+## Courses
+
+See `.claude/commands/challenge.md` for the full course format and authoring guide (use `/challenge` to generate or extend a course), and `examples/calculator` for the reference course. Its tester is bash (`tester/lib.sh` + `tester/stages/<slug>.sh`) and mimics tester-utils log output.

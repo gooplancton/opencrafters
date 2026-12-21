@@ -1,0 +1,68 @@
+slug: "calculator"
+name: "Build your own calculator"
+short_name: "calculator"
+release_status: "beta"
+
+description_md: |-
+  Calculators look simple, but evaluating `2 + 3 * -(4 - 1)` correctly takes a real parser.
+  In this challenge you'll build a command-line calculator from scratch.
+
+  Along the way you'll learn about tokenizing input, operator precedence, recursive descent
+  parsing and error handling.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about tokenizers, operator precedence and recursive descent
+
+completion_percentage: 40
+
+languages:
+  - slug: "go"
+  - slug: "javascript"
+  - slug: "python"
+
+marketing:
+  difficulty: easy
+  sample_extension_idea_title: "Variables"
+  sample_extension_idea_description: "A calculator that remembers values, like `x = 3` followed by `x * 2`"
+
+extensions:
+  - slug: "grouping"
+    name: "Grouping & Negation"
+    description_markdown: |
+      In this challenge extension you'll add support for parentheses and unary minus.
+
+      Along the way you'll learn how recursive descent parsers handle nesting.
+
+stages:
+  - slug: "pn4"
+    name: "Parse a number"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll read a line from standard input and print it back if it is a valid number.
+
+  - slug: "ba7"
+    name: "Basic arithmetic"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll evaluate expressions with a single operator, like `3 + 4` or `7 / 2`.
+
+  - slug: "ev2"
+    name: "Operator precedence"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll evaluate longer expressions like `2 + 3 * 4`, respecting operator precedence.
+
+  - slug: "pr9"
+    name: "Parentheses"
+    difficulty: medium
+    primary_extension_slug: "grouping"
+    marketing_md: |-
+      In this stage, you'll add support for parentheses, like `(2 + 3) * 4`.
+
+  - slug: "um3"
+    name: "Unary minus"
+    difficulty: hard
+    primary_extension_slug: "grouping"
+    marketing_md: |-
+      In this stage, you'll add support for negating expressions, like `-(2 + 3)`.

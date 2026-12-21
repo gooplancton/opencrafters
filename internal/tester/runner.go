@@ -1,0 +1,181 @@
+// Package tester runs a course's tester against a player's code using the
+// CodeCrafters tester protocol:
+//
+//   - the tester lives in a directory containing an executable test.sh
+//   - CODECRAFTERS_REPOSITORY_DIR points at the code under test
+//   - CODECRAFTERS_TEST_CASES_JSON lists the stages to run, as
+//     [{"slug": "...", "tester_log_prefix": "...", "title": "..."}]
+//   - TESTER_DIR points at the tester directory
+//   - the tester exits 0 when every test case passed
+//
+// Before the tester runs, .codecrafters/compile.sh is executed (output
+// prefixed with [compile]) and .codecrafters/run.sh is copied to
+// your_program.sh, mirroring CodeCrafters' remote test runner.
+package tester
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"opencrafters/internal/course"
+)
+
+// DefaultTimeout bounds a whole test run (compile + tests).
+const DefaultTimeout = 5 * time.Minute
+
+type testCase struct {
+	Slug            string `json:"slug"`
+	TesterLogPrefix string `json:"tester_log_prefix"`
+	Title           string `json:"title"`
+}
+
+// TestCasesJSON encodes stages in the CODECRAFTERS_TEST_CASES_JSON format.
+func TestCasesJSON(stages []*course.Stage) string {
+	cases := make([]testCase, len(stages))
+	for i, s := range stages {
+		cases[i] = testCase{Slug: s.Slug, TesterLogPrefix: s.LogPrefix(), Title: s.Title()}
+	}
+	b, _ := json.Marshal(cases)
+	return string(b)
+}
+
+// Run compiles and tests the code in codeDir. codeDir is modified (build
+// artifacts, your_program.sh), so callers should pass a scratch copy.
+func Run(ctx context.Context, testerDir, codeDir string, stages []*course.Stage, out io.Writer) (bool, error) {
+	if len(stages) == 0 {
+		return false, errors.New("no stages to test")
+	}
+	ctx, cancel := context.WithTimeout(ctx, DefaultTimeout)
+	defer cancel()
+
+	testScript := filepath.Join(testerDir, "test.sh")
+	if _, err := os.Stat(testScript); err != nil {
+		return false, fmt.Errorf("tester is missing test.sh (looked in %s)", testerDir)
+	}
+
+	compileScript := filepath.Join(codeDir, ".codecrafters", "compile.sh")
+	if _, err := os.Stat(compileScript); err == nil {
+		pw := NewPrefixWriter(out, "\x1b[33m[compile]\x1b[0m ")
+		pw.leading = "\n"
+		cmd := exec.CommandContext(ctx, "sh", compileScript)
+		cmd.Dir = codeDir
+		cmd.Env = baseEnv(codeDir, testerDir, stages)
+		cmd.Stdout, cmd.Stderr = pw, pw
+		err := cmd.Run()
+		pw.Flush()
+		if pw.wrote {
+			fmt.Fprintln(out)
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return false, nil
+			}
+			fmt.Fprintf(out, "\x1b[31mCompilation failed:\x1b[0m %v\n", err)
+			return false, nil
+		}
+	}
+
+	if runScript, err := os.ReadFile(filepath.Join(codeDir, ".codecrafters", "run.sh")); err == nil {
+		if err := os.WriteFile(filepath.Join(codeDir, "your_program.sh"), runScript, 0o755); err != nil {
+			return false, err
+		}
+		_ = os.Chmod(filepath.Join(codeDir, "your_program.sh"), 0o755)
+	}
+
+	var cmd *exec.Cmd
+	if fi, err := os.Stat(testScript); err == nil && fi.Mode()&0o111 != 0 {
+		cmd = exec.CommandContext(ctx, testScript)
+	} else {
+		cmd = exec.CommandContext(ctx, "bash", testScript)
+	}
+	cmd.Dir = codeDir
+	cmd.Env = baseEnv(codeDir, testerDir, stages)
+	cmd.Stdout, cmd.Stderr = out, out
+	cmd.WaitDelay = 2 * time.Second
+	err := cmd.Run()
+	if ctx.Err() == context.DeadlineExceeded {
+		fmt.Fprintf(out, "\n\x1b[31mTimed out after %s.\x1b[0m\n", DefaultTimeout)
+		return false, nil
+	}
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return false, nil
+		}
+		return false, fmt.Errorf("running tester: %w", err)
+	}
+	return true, nil
+}
+
+func baseEnv(codeDir, testerDir string, stages []*course.Stage) []string {
+	return append(os.Environ(),
+		"CODECRAFTERS_REPOSITORY_DIR="+codeDir,
+		"CODECRAFTERS_TEST_CASES_JSON="+TestCasesJSON(stages),
+		"TESTER_DIR="+testerDir,
+	)
+}
+
+// PrefixWriter prefixes each line written to it.
+type PrefixWriter struct {
+	mu     sync.Mutex
+	w      io.Writer
+	prefix string
+	buf    bytes.Buffer
+
+	leading string // written once before the first line
+	wrote   bool
+}
+
+func (p *PrefixWriter) writeLine(line []byte) error {
+	if !p.wrote {
+		p.wrote = true
+		if _, err := io.WriteString(p.w, p.leading); err != nil {
+			return err
+		}
+	}
+	_, err := fmt.Fprintf(p.w, "%s%s", p.prefix, line)
+	return err
+}
+
+func NewPrefixWriter(w io.Writer, prefix string) *PrefixWriter {
+	return &PrefixWriter{w: w, prefix: prefix}
+}
+
+func (p *PrefixWriter) Write(b []byte) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.buf.Write(b)
+	for {
+		line, err := p.buf.ReadBytes('\n')
+		if err != nil {
+			// incomplete line: put it back
+			rest := append([]byte(nil), line...)
+			p.buf.Reset()
+			p.buf.Write(rest)
+			break
+		}
+		if err := p.writeLine(line); err != nil {
+			return 0, err
+		}
+	}
+	return len(b), nil
+}
+
+// Flush writes any trailing partial line.
+func (p *PrefixWriter) Flush() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.buf.Len() > 0 {
+		_ = p.writeLine(append(p.buf.Bytes(), '\n'))
+		p.buf.Reset()
+	}
+}

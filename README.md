@@ -1,195 +1,149 @@
 # OpenCrafters
 
-An open source alternative to CodeCrafters. Users design and share coding challenges; players work through them using the `opencrafters` CLI.
+An open source, self-hosted take on [CodeCrafters](https://codecrafters.io): build your own `<X>` from scratch, one stage at a time, with tests that run on every `git push`.
 
-## How it works
-
-A challenge is a directory containing an `opencrafters.yml` file. The file describes the challenge metadata, which programming languages are supported, and the sequence of steps the player must complete. Each step has a shell script that tests the player's solution.
-
-The CLI reads the challenge config and a per-player `progression.yml` file that tracks which step the player is on and which language they are using.
-
----
-
-## Defining a challenge
-
-### Directory layout
+- **Web app**: browse courses, pick a language, read stage instructions and watch test logs stream in live.
+- **Git workflow**: each attempt is a git repository served by OpenCrafters. `git push origin master` runs the tests and streams the results back to your terminal.
+- **CodeCrafters course format**: courses use the [course-sdk](https://github.com/codecrafters-io/course-sdk) layout, and testers speak the CodeCrafters tester protocol, so existing courses and testers work as-is.
 
 ```
-my-challenge/
-├── opencrafters.yml
-├── .opencrafters/
-│   ├── progression.yml          # created automatically on first run
-│   └── tests/
-│       ├── step-one.sh
-│       └── step-two.sh
-├── python/
-│   └── solution.py              # player's solution (any structure)
-└── javascript/
-    └── solution.js
+$ git push origin master
+remote: Running tests on your code. Logs should appear shortly...
+remote: [tester::#BA7] Running tests for Stage #2 (ba7): Basic arithmetic
+remote: [tester::#BA7] $ printf '%s\n' '3 + 4' | ./your_program.sh
+remote: [your_program] 7
+remote: [tester::#BA7] ✓ Received 7
+remote: ...
+remote: [tester::#BA7] Test passed.
+remote:
+remote: Test passed. Congrats!
+remote:
+remote: Next up: Stage #3: Operator precedence
 ```
 
-### `opencrafters.yml`
+## Quick start
 
-```yaml
-name: "Build your own calculator"
-description: "Build a terminal based calculator that can perform basic arithmetic."
-author: "gooplancton"                          # optional
-progression: ".opencrafters/progression.yml"  # optional, this is the default
-
-languages:
-  python:
-    executable: python/solution.py            # path to the executable, relative to this file
-  javascript:
-    executable: javascript/solution.js
-  rust:
-    build: "cd rust && cargo build --release" # optional build command, run before tests
-    executable: rust/target/release/solution
-
-steps:
-  - id: parse-numbers
-    name: "Parse numbers from stdin"
-    description: |
-      Read a line from stdin. If it can be parsed as a single number,
-      print it back to stdout; otherwise exit with a non-zero status code.
-    difficulty: 1   # 1 (very easy) to 5 (very hard)
-    hints:
-      - Remember to strip any trailing newline or CRLF from the line you read.
-    test: ".opencrafters/tests/parse-numbers.sh"
-
-  - id: add-numbers
-    name: "Add two numbers"
-    # ...
-```
-
-### Writing a test script
-
-Test scripts are plain bash scripts. The CLI sets the `PROGRAM` environment variable to the absolute path of the player's executable before running the script. The script should exit `0` on full success and non-zero if any test cases fail.
-
-```bash
-#!/bin/bash
-
-pass=0; fail=0
-
-check() {
-  local desc="$1" input="$2" want_exit="$3" want_output="$4"
-  output=$(printf '%s' "$input" | $PROGRAM 2>&1)
-  got_exit=$?
-  if [ $got_exit -ne $want_exit ]; then
-    echo "FAIL $desc (exit $got_exit, want $want_exit)"; ((fail++)); return
-  fi
-  if [ -n "$want_output" ] && [[ "$output" != *"$want_output"* ]]; then
-    echo "FAIL $desc (output: '$output', want: '$want_output')"; ((fail++)); return
-  fi
-  echo "PASS $desc"; ((pass++))
-}
-
-check "positive integer"  "42"    0 "42"
-check "invalid input"     "hello" 1 ""
-
-echo "Results: $pass passed, $fail failed"
-[ $fail -eq 0 ]
-```
-
-For interpreted languages (Python, JavaScript, etc.) the solution file must have an executable shebang line, e.g. `#!/usr/bin/env python3`, and the file permission must be set to executable (`chmod +x solution.py`).
-
-### `progression.yml`
-
-This file is created automatically when a player first runs the CLI. You can ship a starter version with your challenge:
-
-```yaml
-preferredLanguage: python
-currentStep: parse-numbers
-progress:
-  parse-numbers: 0
-  add-numbers: 0
-```
-
-`progress` values: `0` = not completed, `1` = completed.
-
----
-
-## Building the CLI
-
-**Prerequisites:** Go 1.22+
+Requirements: Go 1.24+ and git. Courses need whatever their languages need (the example course supports Python, JavaScript and Go).
 
 ```bash
 git clone https://github.com/gooplancton/opencrafters
 cd opencrafters
-go build -o opencrafters ./cmd/
+make                                    # builds ./opencrafters
+./opencrafters serve examples/calculator
 ```
 
-Optionally move the binary somewhere on your `$PATH`:
+Open http://localhost:4000, pick **Build your own calculator** and a language, then follow the setup page:
 
 ```bash
-mv opencrafters /usr/local/bin/
+git clone http://localhost:4000/git/calculator-python-1a2b3c.git opencrafters-calculator-python
+cd opencrafters-calculator-python
+git commit --allow-empty -m 'test'
+git push origin master                  # runs the tests for stage 1
 ```
 
----
+From then on, the loop is the same as on CodeCrafters: read the instructions in the browser, write code, push. When a stage passes, you move on to the next one, and every later push also re-runs earlier stages to catch regressions.
 
-## Using the CLI
+Put the `opencrafters` binary on your `PATH` to use the helper commands from inside your repository:
 
-All commands must be run from inside a challenge directory (or any subdirectory). The CLI walks up the directory tree to find `opencrafters.yml`.
-
-### `test`
-
-Run the tests for the current step. Advances to the next step automatically on success.
-
-```
-opencrafters test [--step <step-id>] [--language <lang>]
-```
-
-```
-$ opencrafters test
-Testing step: Parse numbers from stdin  [language: python]
-
-=========================================
-Testing number parser program
-=========================================
-Testing: Positive integer ... PASSED
-Testing: Negative integer ... PASSED
-...
-Results: 21 passed, 0 failed
-=========================================
-
-Step complete! Next up: Add two numbers
-```
-
-| Flag | Description |
+| Command | What it does |
 |---|---|
-| `--step` | Override which step to test (defaults to current step) |
-| `--language` | Override which language to use (defaults to preferred language) |
+| `opencrafters test` | Tests your working tree, uncommitted changes included, against the current stage. Nothing is recorded. Add `--previous` to also run earlier stages. |
+| `opencrafters submit` | Commits all changes and pushes them, which runs the tests and advances your progress. |
 
-### `info`
-
-Display a step's description and hints.
+## Commands
 
 ```
-opencrafters info [--step <step-id>]
+opencrafters serve [course-dir...]      start the web app and git server (default port 4000)
+opencrafters test [--previous]          test your working tree without submitting
+opencrafters submit                     commit and push
+
+opencrafters course check               check a course for missing pieces
+opencrafters course compile [lang]      compile starter_templates/ into compiled_starters/
+                                        and generate first-stage solutions
+opencrafters course test <lang|all> [stage,...]
+                                        run the tester against solutions/<lang>/*
+opencrafters course add <git-url|path>  install a course into ~/.opencrafters/courses
+opencrafters course fetch-tester [dir]  download (or build) codecrafters-io/<slug>-tester
 ```
 
-```
-$ opencrafters info --step parse-numbers
-=== Parse numbers from stdin ===
-Difficulty: ★☆☆☆☆ (1/5)
+`serve` loads courses from its arguments, from `~/.opencrafters/courses`, and from the current directory if it is inside a course. Course files are re-read on every request, so edits to instructions show up on reload.
 
-Read a line from stdin. If it can be parsed as a single number,
-print it back to stdout; otherwise exit with a non-zero status code.
+## Playing CodeCrafters courses
 
-Hints:
-  1. Remember to strip any trailing newline or CRLF from the line you read.
-```
+CodeCrafters publishes its courses and testers as open source. To install one:
 
-Omitting `--step` shows the current step.
-
-### `set-language`
-
-Set the preferred language. Validated against the languages defined in `opencrafters.yml`.
-
-```
-opencrafters set-language <language>
+```bash
+opencrafters course add https://github.com/codecrafters-io/build-your-own-grep
+opencrafters serve
 ```
 
+`course add` clones the course and fetches its tester from `codecrafters-io/<slug>-tester`: it downloads the latest release binary, or builds it from source with Go if there is no release for your platform. Tests run natively on your machine, so you need the toolchain for the language you pick (the starter's `README.md` and `codecrafters.yml` say which).
+
+## How it works
+
 ```
-$ opencrafters set-language rust
-Preferred language set to "rust"
+ browser ──HTTP/SSE──┐
+                     ▼
+             opencrafters serve ──── ~/.opencrafters/
+              │      ▲                ├── state.json      repos, progress, submissions
+  git push ──▶│      │                ├── repos/<id>.git  bare repositories
+  (smart HTTP)│      │ POST commit    ├── logs/<id>.log   test logs
+              ▼      │                ├── testers/<slug>  fetched testers
+     post-receive hook                └── courses/<slug>  installed courses
 ```
+
+1. Starting a course creates a bare repository from `compiled_starters/<lang>` (compiling `starter_templates/` on the fly if needed) and installs a `post-receive` hook.
+2. The server hosts the repositories over git's smart HTTP protocol (`git http-backend`).
+3. On a push to `master`, the hook sends the commit to the server, which exports it to a scratch directory and runs the tester. The output streams to the hook, which git relays to you as `remote:` lines, and to the browser over server-sent events.
+4. When the tests pass, the stage is marked complete and the next stage becomes current.
+
+Set `OPENCRAFTERS_HOME` to keep data somewhere other than `~/.opencrafters`.
+
+## Writing a course
+
+A course is a directory in the [course-sdk](https://github.com/codecrafters-io/course-sdk) format. See [`examples/calculator`](examples/calculator) for a complete one, or run `/challenge` in Claude Code to generate or extend a course.
+
+```
+my-course/
+├── course-definition.yml          metadata, languages, extensions and stages
+├── stage_descriptions/            <ext>-<NN>-<slug>.md instructions (markdown + mustache)
+├── starter_templates/
+│   ├── all/code/                  files shared by every language
+│   └── <lang>/{config.yml,code/}  per-language starter code
+├── compiled_starters/<lang>/      generated by `opencrafters course compile`
+├── solutions/<lang>/NN-<slug>/code/
+├── dockerfiles/                   optional; names the buildpack shown in codecrafters.yml
+└── tester/test.sh                 the course's tester (or fetch one with `course fetch-tester`)
+```
+
+The authoring loop is the same as with course-sdk:
+
+```bash
+cd my-course
+opencrafters course check
+opencrafters course compile
+opencrafters course test all
+opencrafters serve                 # play it in the browser
+```
+
+### Program interface
+
+Each starter has `.codecrafters/compile.sh` and `.codecrafters/run.sh`. Before running the tester, OpenCrafters runs `compile.sh` from the repository root (its output is shown with a `[compile]` prefix) and copies `run.sh` to `your_program.sh`, which is what the tester executes. Players run `./your_program.sh` locally; it is generated from both scripts by `course compile`.
+
+### Tester protocol
+
+A tester is a directory with an executable `test.sh`. OpenCrafters runs it from the player's code directory with:
+
+| Variable | Value |
+|---|---|
+| `CODECRAFTERS_REPOSITORY_DIR` | the code under test |
+| `CODECRAFTERS_TEST_CASES_JSON` | `[{"slug": "ba7", "tester_log_prefix": "tester::#BA7", "title": "Stage #2 (ba7): Basic arithmetic"}, ...]`: the current stage, then earlier stages |
+| `TESTER_DIR` | the tester directory |
+
+The tester exits 0 when every test case passed. This is the protocol CodeCrafters testers (built with [tester-utils](https://github.com/codecrafters-io/tester-utils)) already implement. The calculator's tester is plain bash (`tester/lib.sh`) and is a good starting point for new courses.
+
+## Differences from CodeCrafters
+
+- Everything runs locally: there are no accounts, and tests run natively instead of in Docker.
+- All stages are enabled, extensions included; there is no extension picker.
+- There are no code examples, leaderboards or community solutions.

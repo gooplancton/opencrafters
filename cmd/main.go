@@ -5,21 +5,24 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
-	"opencrafters/internal/tui"
 )
 
 var rootCmd = &cobra.Command{
 	Use:   "opencrafters",
-	Short: "A CLI for coding challenges",
-	RunE: func(cmd *cobra.Command, args []string) error {
-		return tui.Start()
-	},
+	Short: "Build your own <X> — a self-hosted, open source take on CodeCrafters",
+	Long: `OpenCrafters runs CodeCrafters-style challenges on your own machine.
+
+Courses use the CodeCrafters course-sdk format. Start the web app with
+"opencrafters serve", pick a course and a language, clone the repository it
+creates, and push your code: every git push runs the tests and streams the
+results back to your terminal and the browser.`,
+	SilenceUsage: true,
 }
 
 func main() {
-	rootCmd.AddCommand(testCmd, infoCmd, setLanguageCmd)
+	rootCmd.AddCommand(serveCmd, testCmd, submitCmd, hookCmd, courseCmd)
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
