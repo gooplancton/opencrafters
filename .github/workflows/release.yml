@@ -1,13 +1,24 @@
 name: Release
 
-# Push a tag like v0.1.0 to build binaries for macOS and Linux and publish a
-# GitHub release. Pushes to master and pull requests only run the build check.
+# Builds binaries for macOS and Linux. A release is published when either
+#   - a tag like v0.1.0 is pushed, or
+#   - the workflow is run from the Actions tab with a version (it tags the
+#     selected commit).
+# Pushes to master and pull requests only run the build check.
 on:
   push:
     branches: [master]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. v0.1.0 (leave empty to only build)"
+        required: false
+
+env:
+  # The release version: the pushed tag, or the version entered when running manually.
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
 
 permissions:
   contents: write
@@ -39,8 +50,7 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
         run: |
-          version="${GITHUB_REF_NAME}"
-          [[ "$GITHUB_REF_TYPE" == "tag" ]] || version="dev-${GITHUB_SHA::7}"
+          version="${VERSION:-dev-${GITHUB_SHA::7}}"
           name="opencrafters_${version}_${GOOS}_${GOARCH}"
           mkdir -p "dist/$name"
           go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "dist/$name/opencrafters" ./cmd/
@@ -61,7 +71,7 @@ jobs:
           path: ${{ env.ARCHIVE }}
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || inputs.version != ''
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -77,7 +87,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          gh release create "$VERSION" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
             --generate-notes

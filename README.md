@@ -48,7 +48,10 @@ make                                    # builds ./opencrafters
 
 ### Releasing
 
-Pushing a tag like `v0.2.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds the four binaries, runs the example course's tests, and publishes a GitHub release with the archives and a `checksums.txt`.
+[`.github/workflows/release.yml`](.github/workflows/release.yml) builds the four binaries, runs the example course's tests, and publishes a GitHub release with the archives and a `checksums.txt`. Start it either way:
+
+- push a tag: `git tag v0.2.0 && git push origin v0.2.0`
+- or open **Actions → Release → Run workflow** on GitHub, enter the version, and it tags the selected branch for you.
 
 ## Quick start
 
