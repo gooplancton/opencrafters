@@ -1,10 +1,13 @@
 name: Release
 
-# Builds binaries for macOS and Linux. A release is published when either
-#   - a tag like v0.1.0 is pushed, or
-#   - the workflow is run from the Actions tab with a version (it tags the
-#     selected commit).
-# Pushes to master and pull requests only run the build check.
+# Builds opencrafters for macOS and Linux (amd64 and arm64).
+#
+# - Pushes to master and pull requests: build and smoke test only.
+# - Pushing a tag like v0.1.0, or creating a GitHub release (which creates the
+#   tag): build and attach the archives to that tag's release, creating the
+#   release if it doesn't exist yet.
+# - Run manually from the Actions tab with an existing tag to (re)build and
+#   upload the archives for that tag. Leave the tag empty for a build only.
 on:
   push:
     branches: [master]
@@ -12,16 +15,16 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version to release, e.g. v0.1.0 (leave empty to only build)"
+      tag:
+        description: "Existing tag to build and publish, e.g. v0.1.0 (empty = build only)"
         required: false
-
-env:
-  # The release version: the pushed tag, or the version entered when running manually.
-  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}
 
 permissions:
   contents: write
+
+env:
+  # The tag being released, or empty for build-only runs.
+  TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
 
 jobs:
   build:
@@ -34,9 +37,11 @@ jobs:
           - { goos: darwin, goarch: amd64 }
           - { goos: darwin, goarch: arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG || github.sha }}
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -50,7 +55,7 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: "0"
         run: |
-          version="${VERSION:-dev-${GITHUB_SHA::7}}"
+          version="${TAG:-dev-${GITHUB_SHA::7}}"
           name="opencrafters_${version}_${GOOS}_${GOARCH}"
           mkdir -p "dist/$name"
           go build -trimpath -ldflags "-s -w -X main.version=${version}" -o "dist/$name/opencrafters" ./cmd/
@@ -61,21 +66,23 @@ jobs:
       - name: Smoke test
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: |
-          tar -xzf "$ARCHIVE" -C /tmp
-          /tmp/opencrafters_*/opencrafters --version
-          cd examples/calculator && /tmp/opencrafters_*/opencrafters course test all --no-compile
+          mkdir -p /tmp/smoke && tar -xzf "$ARCHIVE" -C /tmp/smoke
+          bin=$(echo /tmp/smoke/*/opencrafters)
+          "$bin" --version
+          cd examples/calculator && "$bin" course test all --no-compile
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.goos }}-${{ matrix.goarch }}
           path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
 
   release:
-    if: github.ref_type == 'tag' || inputs.version != ''
+    if: github.ref_type == 'tag' || inputs.tag != ''
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -87,8 +94,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$VERSION" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "$VERSION" \
-            --generate-notes
+          # A release created in the GitHub UI already exists: keep its notes
+          # and just attach the archives. Otherwise create it.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
+          fi
