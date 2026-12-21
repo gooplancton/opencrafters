@@ -58,9 +58,9 @@ To rebuild the archives for an existing tag, open **Actions → Release → Run 
 ## Quick start
 
 ```bash
-git clone https://github.com/gooplancton/opencrafters   # for the example course
+git clone https://github.com/gooplancton/opencrafters   # for the example courses
 cd opencrafters
-opencrafters serve examples/calculator
+opencrafters serve examples/calculator examples/fast-decoder
 ```
 
 Open http://localhost:4000, pick **Build your own calculator** and a language, then follow the setup page:
@@ -138,7 +138,12 @@ Set `OPENCRAFTERS_HOME` to keep data somewhere other than `~/.opencrafters`.
 
 ## Writing a course
 
-A course is a directory in the [course-sdk](https://github.com/codecrafters-io/course-sdk) format. See [`examples/calculator`](examples/calculator) for a complete one, or run `/challenge` in Claude Code to generate or extend a course.
+A course is a directory in the [course-sdk](https://github.com/codecrafters-io/course-sdk) format. Two complete examples ship with this repository:
+
+- [`examples/calculator`](examples/calculator): a small course (5 stages; Go, JavaScript and Python) with a bash tester.
+- [`examples/fast-decoder`](examples/fast-decoder): **Build your own FAST decoder**, a 21-stage Rust course that goes from reading pcap files through Ethernet, IPv4 and UDP headers to decoding FIX/FAST market data (presence maps, templates, field operators and repeating groups). Its tester is Python 3 (standard library only) and generates new random captures on every run.
+
+Run `/challenge` in Claude Code to generate or extend a course.
 
 ```
 my-course/

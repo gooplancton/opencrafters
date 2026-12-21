@@ -1,0 +1,180 @@
+slug: "fast-decoder"
+name: "Build your own FAST decoder"
+short_name: "FAST decoder"
+release_status: "beta"
+
+description_md: |-
+  Exchanges broadcast market data as UDP multicast, encoded with FAST (FIX Adapted for
+  STreaming), a compact binary encoding of FIX messages. In this challenge you'll build a
+  decoder that reads raw packet captures and turns them back into FIX messages.
+
+  Along the way you'll learn about the pcap format, Ethernet, IPv4 and UDP headers,
+  stop-bit encoding, presence maps, FAST templates and field operators.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about pcap, network headers, stop-bit encoding and FIX/FAST
+
+completion_percentage: 15
+
+languages:
+  - slug: "rust"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Order book reconstruction"
+  sample_extension_idea_description: "A decoder that maintains a live order book from incremental refresh messages"
+
+extensions:
+  - slug: "operators"
+    name: "Field operators"
+    description_markdown: |
+      In this challenge extension you'll implement FAST's field operators: constant, default,
+      copy, increment and delta.
+
+      Along the way you'll learn how FAST uses presence maps and a dictionary of previous
+      values to avoid sending data the decoder can already predict.
+
+  - slug: "groups"
+    name: "Repeating groups"
+    description_markdown: |
+      In this challenge extension you'll add support for FAST sequences, the encoding of FIX
+      repeating groups such as the entries of a market data incremental refresh.
+
+stages:
+  # --- Reading the capture ---
+  - slug: "hd1"
+    name: "Read the capture header"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll parse the global header of a pcap file and detect its byte order.
+
+  - slug: "rc2"
+    name: "Iterate over packet records"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll walk through the packet records in a capture and print their timestamps and lengths.
+
+  - slug: "ns3"
+    name: "Nanosecond timestamps"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll add support for captures with nanosecond-resolution timestamps.
+
+  # --- Network headers ---
+  - slug: "eh4"
+    name: "Parse Ethernet frames"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll decode the Ethernet header of every packet: MAC addresses and EtherType.
+
+  - slug: "vl5"
+    name: "Handle VLAN tags"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll handle 802.1Q VLAN tags inside Ethernet frames.
+
+  - slug: "ip6"
+    name: "Parse IPv4 headers"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll decode IPv4 headers and skip everything that isn't IPv4.
+
+  - slug: "ud7"
+    name: "Extract UDP datagrams"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll extract UDP payloads, dealing with IP options and Ethernet padding.
+
+  # --- FAST basics ---
+  - slug: "sn8"
+    name: "Sequence numbers and gaps"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll read the sequence number at the start of each feed packet and detect gaps.
+
+  - slug: "pm9"
+    name: "Presence maps"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll decode stop-bit encoded presence maps, the first part of every FAST message.
+
+  - slug: "ti1"
+    name: "Template identifiers"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll decode stop-bit encoded unsigned integers to find each message's template.
+
+  - slug: "tx2"
+    name: "Parse templates"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll parse FAST XML templates, which describe the fields of each message.
+
+  - slug: "in3"
+    name: "Decode integers and strings"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll decode complete messages made of integer and string fields into FIX tag=value pairs.
+
+  - slug: "nu4"
+    name: "Optional fields"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll support optional fields and FAST's nullable encoding.
+
+  - slug: "dc5"
+    name: "Decimals"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll decode decimal fields such as prices, encoded as an exponent and a mantissa.
+
+  - slug: "mm6"
+    name: "Multiple messages per packet"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll decode every message in a packet, reusing the previous template identifier.
+
+  # --- Field operators ---
+  - slug: "co7"
+    name: "Constant and default operators"
+    difficulty: medium
+    primary_extension_slug: "operators"
+    marketing_md: |-
+      In this stage, you'll implement the constant and default field operators.
+
+  - slug: "cp8"
+    name: "Copy operator"
+    difficulty: hard
+    primary_extension_slug: "operators"
+    marketing_md: |-
+      In this stage, you'll implement the copy operator and the dictionary of previous values.
+
+  - slug: "ic9"
+    name: "Increment operator"
+    difficulty: medium
+    primary_extension_slug: "operators"
+    marketing_md: |-
+      In this stage, you'll implement the increment operator, typically used for sequence numbers.
+
+  - slug: "dt1"
+    name: "Delta operator"
+    difficulty: medium
+    primary_extension_slug: "operators"
+    marketing_md: |-
+      In this stage, you'll implement the delta operator, which transmits differences instead of values.
+
+  # --- Repeating groups ---
+  - slug: "sq2"
+    name: "Sequences"
+    difficulty: medium
+    primary_extension_slug: "groups"
+    marketing_md: |-
+      In this stage, you'll decode sequences, FAST's encoding of FIX repeating groups.
+
+  - slug: "sp3"
+    name: "Presence maps in sequences"
+    difficulty: hard
+    primary_extension_slug: "groups"
+    marketing_md: |-
+      In this stage, you'll decode sequences whose entries carry their own presence maps.
