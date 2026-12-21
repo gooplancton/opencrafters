@@ -1,0 +1,5 @@
+# Set this to true if you want debug logs.
+debug: false
+
+# The toolchain used to test your design (tests run in Docker).
+buildpack: {{buildpack_with_version}}

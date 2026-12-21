@@ -1,0 +1,18 @@
+// Stage 1: counts the bytes and packets of a byte stream.
+//
+// Each later stage adds a unit to this file. When a unit has several
+// outputs, return a struct with its fields in the order of the stage's
+// ports table.
+struct CounterOutput {
+    packets: uint<16>,
+    bytes: uint<32>,
+}
+
+entity stream_counter(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_last: bool) -> CounterOutput {
+    let packets: uint<16> = 0;
+    let bytes: uint<32> = 0;
+    // Uncomment the code below to pass the first stage
+    // reg(clk) bytes: uint<32> reset(rst: 0) = if in_valid { trunc(bytes + 1) } else { bytes };
+    // reg(clk) packets: uint<16> reset(rst: 0) = if in_valid && in_last { trunc(packets + 1) } else { packets };
+    CounterOutput { packets: packets, bytes: bytes }
+}

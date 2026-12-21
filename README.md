@@ -60,7 +60,7 @@ To rebuild the archives for an existing tag, open **Actions → Release → Run 
 ```bash
 git clone https://github.com/gooplancton/opencrafters   # for the example courses
 cd opencrafters
-opencrafters serve examples/calculator examples/fast-decoder examples/tick-to-trade examples/uart
+opencrafters serve examples/calculator examples/fast-decoder examples/tick-to-trade examples/uart examples/fpga-feed-handler
 ```
 
 Open http://localhost:4000, pick **Build your own calculator** and a language, then follow the setup page:
@@ -142,6 +142,7 @@ A course is a directory in the [course-sdk](https://github.com/codecrafters-io/c
 
 - [`examples/calculator`](examples/calculator): a small course (5 stages; Go, JavaScript and Python) with a bash tester.
 - [`examples/uart`](examples/uart): **Build your own UART**, a 10-stage beginner hardware course in **SystemVerilog** or **[Spade](https://spade-lang.org)**: combinational logic, registers, clock dividers, shift registers, state machines, a UART transmitter and receiver, and a FIFO. Designs are simulated cycle by cycle with Icarus Verilog (and linted with Verilator) in Docker, and failures come with a waveform, drawn as text in your terminal and as a timing diagram in the web app.
+- [`examples/fpga-feed-handler`](examples/fpga-feed-handler): **Build your own FPGA feed handler**, the hardware follow-up to the UART course (11 stages, SystemVerilog or Spade): parse raw Ethernet/IPv4/UDP byte streams, decode little-endian market data as it streams in, keep reference prices in block RAM, trade in a pipeline, and send order messages, with wire-to-wire latency budgets counted in clock cycles. It uses the same feed format and strategy as the tick-to-trade course.
 - [`examples/tick-to-trade`](examples/tick-to-trade): **Build your own tick-to-trade engine**, a 13-stage Rust course: a trading engine that reacts to UDP market data with binary orders over TCP, then gets fast (latency percentiles, busy polling, kernel timestamps) and tunes Linux (CPU pinning, `SCHED_FIFO`, `mlockall`, no page faults, huge pages). Its tests run in Docker, so it works on macOS too. Its tester is Rust and checks the OS stages through `/proc`.
 - [`examples/fast-decoder`](examples/fast-decoder): **Build your own FAST decoder**, a 21-stage Rust course that goes from reading pcap files through Ethernet, IPv4 and UDP headers to decoding FIX/FAST market data (presence maps, templates, field operators and repeating groups). Its tester is Python 3 (standard library only) and generates new random captures on every run.
 

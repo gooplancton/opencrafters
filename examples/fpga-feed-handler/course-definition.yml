@@ -1,0 +1,94 @@
+slug: "fpga-feed-handler"
+name: "Build your own FPGA feed handler"
+short_name: "FPGA feed handler"
+release_status: "beta"
+
+description_md: |-
+  Trading firms put their fastest code in hardware: an FPGA receives market data straight from the
+  network cable and sends an order back before a CPU would have noticed the packet. In this
+  challenge you'll build that pipeline, byte by byte and cycle by cycle.
+
+  Along the way you'll learn about byte streams, protocol headers, little-endian decoding, block RAM,
+  pipelining and cutting latency down to a handful of clock cycles.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn hardware packet parsing, block RAM and cycle-level latency
+
+completion_percentage: 10
+
+languages:
+  - slug: "systemverilog"
+  - slug: "spade"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Order book"
+  sample_extension_idea_description: "A feed handler that maintains a full price-level order book in block RAM"
+
+stages:
+  - slug: "sc1"
+    name: "Byte streams"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll count the bytes and packets of a network byte stream.
+
+  - slug: "hp2"
+    name: "Header fields"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll extract Ethernet, IPv4 and UDP header fields at fixed byte offsets.
+
+  - slug: "uf3"
+    name: "Packet filtering"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll forward the payload of market data packets and drop everything else.
+
+  - slug: "pd4"
+    name: "Ethernet padding"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll use the UDP length field to strip the padding of short frames.
+
+  - slug: "sq5"
+    name: "Sequence numbers"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll assemble little-endian integers and detect gaps in the feed.
+
+  - slug: "mp6"
+    name: "Message parsing"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll decode variable-length messages as their bytes fly by.
+
+  - slug: "rt7"
+    name: "Block RAM"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll store reference prices in block RAM, with its one cycle of read latency.
+
+  - slug: "sg8"
+    name: "A pipelined signal"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll decide to trade in a two-stage pipeline.
+
+  - slug: "fh9"
+    name: "The feed handler"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll wire everything together and meet a latency budget of 6 cycles.
+
+  - slug: "oe1"
+    name: "Order messages"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll serialize orders into bytes, one per cycle.
+
+  - slug: "tt2"
+    name: "Wire to wire"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll go from network bytes in to order bytes out in under 8 cycles.

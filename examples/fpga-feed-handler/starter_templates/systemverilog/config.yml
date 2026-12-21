@@ -1,0 +1,3 @@
+attributes:
+  required_executable: "Icarus Verilog (iverilog)"
+  user_editable_file: "src/stream_counter.sv"

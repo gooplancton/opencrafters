@@ -1,0 +1,276 @@
+// Reference solution for every stage of "Build your own FPGA feed handler".
+
+// ---- shared helpers
+
+/// The position of the current byte in its packet (0 for the first byte).
+entity byte_index(clk: clock, rst: bool, in_valid: bool, in_last: bool) -> uint<16> {
+    reg(clk) index: uint<16> reset(rst: 0) = if in_valid {
+        if in_last { 0 } else { trunc(index + 1) }
+    } else {
+        index
+    };
+    index
+}
+
+struct Stream {
+    out_valid: bool,
+    out_data: uint<8>,
+    out_last: bool,
+}
+
+// ---- Stage 1: byte streams
+struct CounterOutput {
+    packets: uint<16>,
+    bytes: uint<32>,
+}
+
+entity stream_counter(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_last: bool) -> CounterOutput {
+    reg(clk) bytes: uint<32> reset(rst: 0) = if in_valid { trunc(bytes + 1) } else { bytes };
+    reg(clk) packets: uint<16> reset(rst: 0) = if in_valid && in_last { trunc(packets + 1) } else { packets };
+    CounterOutput { packets: packets, bytes: bytes }
+}
+
+// ---- Stage 2: header fields at fixed offsets (big-endian)
+struct HeaderOutput {
+    hdr_valid: bool,
+    ethertype: uint<16>,
+    ip_proto: uint<8>,
+    dst_port: uint<16>,
+    udp_len: uint<16>,
+}
+
+entity header_parser(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_last: bool) -> HeaderOutput {
+    let index = inst byte_index(clk, rst, in_valid, in_last);
+    reg(clk) ethertype: uint<16> = if in_valid && (index == 12 || index == 13) { trunc(ethertype.concat(in_data)) } else { ethertype };
+    reg(clk) ip_proto: uint<8> = if in_valid && index == 23 { in_data } else { ip_proto };
+    reg(clk) dst_port: uint<16> = if in_valid && (index == 36 || index == 37) { trunc(dst_port.concat(in_data)) } else { dst_port };
+    reg(clk) udp_len: uint<16> = if in_valid && (index == 38 || index == 39) { trunc(udp_len.concat(in_data)) } else { udp_len };
+    reg(clk) hdr_valid: bool reset(rst: false) = in_valid && index == 41;
+    HeaderOutput { hdr_valid: hdr_valid, ethertype: ethertype, ip_proto: ip_proto, dst_port: dst_port, udp_len: udp_len }
+}
+
+// ---- Stages 3 and 4: UDP filtering, without padding
+entity udp_filter(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_last: bool, port: uint<16>) -> Stream {
+    let header = inst header_parser(clk, rst, in_valid, in_data, in_last);
+    let index = inst byte_index(clk, rst, in_valid, in_last);
+    let wanted = header.ethertype == 0x0800 && header.ip_proto == 17 && header.dst_port == port;
+    let offset: uint<16> = trunc(index - 42);
+    let length: uint<16> = trunc(header.udp_len - 8);
+    let last_offset: uint<16> = trunc(length - 1);
+    let forward = in_valid && index >= 42 && wanted && offset < length;
+    reg(clk) out_valid: bool reset(rst: false) = forward;
+    reg(clk) out_data: uint<8> = in_data;
+    reg(clk) out_last: bool reset(rst: false) = forward && offset == last_offset;
+    Stream { out_valid: out_valid, out_data: out_data, out_last: out_last }
+}
+
+// ---- Stage 5: little-endian sequence numbers
+struct SeqOutput {
+    seq_valid: bool,
+    seq: uint<64>,
+    gap: bool,
+}
+
+entity seq_tracker(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_last: bool) -> SeqOutput {
+    let index = inst byte_index(clk, rst, in_valid, in_last);
+    decl seq;
+    let upper: uint<56> = trunc(seq >> 8);
+    let assembled: uint<64> = in_data.concat(upper); // each byte enters at the top
+    reg(clk) seq: uint<64> = if in_valid && index < 8 { assembled } else { seq };
+    let at_end = in_valid && index == 7;
+    reg(clk) (previous, have_previous) reset(rst: (0, false)) = if at_end { (assembled, true) } else { (previous, have_previous) };
+    let one: uint<64> = 1;
+    let expected: uint<64> = trunc(previous + one);
+    reg(clk) seq_valid: bool reset(rst: false) = at_end;
+    reg(clk) gap: bool reset(rst: false) = if at_end { have_previous && assembled != expected } else { gap };
+    SeqOutput { seq_valid: seq_valid, seq: seq, gap: gap }
+}
+
+// ---- Stage 6: messages
+struct Message {
+    msg_valid: bool,
+    msg_type: uint<8>,
+    symbol: uint<16>,
+    price_a: uint<64>,
+    qty_a: uint<32>,
+    price_b: uint<64>,
+    qty_b: uint<32>,
+}
+
+entity msg_parser(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_last: bool) -> Message {
+    let index = inst byte_index(clk, rst, in_valid, in_last);
+    decl position, length, symbol, price_a, qty_a, price_b, qty_b;
+    let in_messages = in_valid && index >= 16;
+    let current_length: uint<5> = if position == 0 { if in_data == 82 { 11 } else { 27 } } else { length };
+    let last_position: uint<5> = trunc(current_length - 1);
+    let at_end = in_messages && position == last_position;
+    reg(clk) position: uint<5> reset(rst: 0) = if in_valid && in_last {
+        0
+    } else if in_messages {
+        if at_end { 0 } else { trunc(position + 1) }
+    } else {
+        position
+    };
+    reg(clk) length: uint<5> = if in_messages && position == 0 { current_length } else { length };
+    reg(clk) msg_type: uint<8> = if in_messages && position == 0 { in_data } else { msg_type };
+
+    // Little-endian fields: shift each byte in at the top.
+    let symbol_upper: uint<8> = trunc(symbol >> 8);
+    let price_a_upper: uint<56> = trunc(price_a >> 8);
+    let qty_a_upper: uint<24> = trunc(qty_a >> 8);
+    let price_b_upper: uint<56> = trunc(price_b >> 8);
+    let qty_b_upper: uint<24> = trunc(qty_b >> 8);
+    reg(clk) symbol: uint<16> = if in_messages && position >= 1 && position <= 2 { in_data.concat(symbol_upper) } else { symbol };
+    reg(clk) price_a: uint<64> = if in_messages && position >= 3 && position <= 10 { in_data.concat(price_a_upper) } else { price_a };
+    reg(clk) qty_a: uint<32> = if in_messages && position >= 11 && position <= 14 { in_data.concat(qty_a_upper) } else { qty_a };
+    reg(clk) price_b: uint<64> = if in_messages && position >= 15 && position <= 22 { in_data.concat(price_b_upper) } else { price_b };
+    reg(clk) qty_b: uint<32> = if in_messages && position >= 23 && position <= 26 { in_data.concat(qty_b_upper) } else { qty_b };
+    reg(clk) msg_valid: bool reset(rst: false) = at_end;
+    Message {
+        msg_valid: msg_valid,
+        msg_type: msg_type,
+        symbol: symbol,
+        price_a: price_a,
+        qty_a: qty_a,
+        price_b: price_b,
+        qty_b: qty_b,
+    }
+}
+
+// ---- Stage 7: reference prices in block RAM
+struct RefOutput {
+    rd_price: uint<64>,
+    rd_known: bool,
+}
+
+entity ref_table(
+    clk: clock,
+    rst: bool,
+    wr_en: bool,
+    wr_symbol: uint<8>,
+    wr_price: uint<64>,
+    rd_symbol: uint<8>,
+) -> RefOutput {
+    let prices: Memory<uint<64>, 256> = inst std::mem::clocked_memory(clk, [(wr_en, wr_symbol, wr_price)]);
+    reg(clk) rd_price = inst std::mem::read_memory(prices, rd_symbol); // read-first, one cycle
+
+    // Memories can't be reset, so a separate register tracks which entries are valid.
+    let one: uint<256> = 1;
+    let wr_shift: uint<256> = zext(wr_symbol);
+    let rd_shift: uint<256> = zext(rd_symbol);
+    reg(clk) known: uint<256> reset(rst: 0) = if wr_en { known | (one << wr_shift) } else { known };
+    reg(clk) rd_known: bool reset(rst: false) = (known >> rd_shift).lsb();
+    RefOutput { rd_price: rd_price, rd_known: rd_known }
+}
+
+// ---- Stage 8: the trading signal, a two-stage pipeline
+struct Order {
+    order_valid: bool,
+    order_side: uint<8>,
+    order_symbol: uint<16>,
+    order_price: uint<64>,
+    order_qty: uint<32>,
+}
+
+entity signal_gen(
+    clk: clock,
+    rst: bool,
+    msg_valid: bool,
+    msg_type: uint<8>,
+    symbol: uint<16>,
+    price_a: uint<64>,
+    qty_a: uint<32>,
+    price_b: uint<64>,
+    qty_b: uint<32>,
+    min_edge: uint<16>,
+) -> Order {
+    // Cycle 0: look up the reference price (and store new ones).
+    let index: uint<8> = trunc(symbol);
+    let table = inst ref_table(clk, rst, msg_valid && msg_type == 82, index, price_a, index);
+    reg(clk) quote: bool reset(rst: false) = msg_valid && msg_type == 81;
+    reg(clk) q_symbol = symbol;
+    reg(clk) bid_price = price_a;
+    reg(clk) bid_qty = qty_a;
+    reg(clk) ask_price = price_b;
+    reg(clk) ask_qty = qty_b;
+
+    // Cycle 1: compare with the edge, with one more bit so sums can't overflow.
+    let edge: uint<64> = zext(min_edge);
+    let theo: uint<64> = table.rd_price;
+    let theo_wide: uint<65> = zext(theo);
+    let ask_plus_edge: uint<65> = ask_price + edge;
+    let theo_plus_edge: uint<65> = theo + edge;
+    let bid_wide: uint<65> = zext(bid_price);
+    let buy = ask_qty != 0 && ask_plus_edge <= theo_wide;
+    let sell = bid_qty != 0 && bid_wide >= theo_plus_edge;
+    reg(clk) order_valid: bool reset(rst: false) = quote && table.rd_known && (buy || sell);
+    reg(clk) order_side: uint<8> = if buy { 66 } else { 83 };
+    reg(clk) order_symbol = q_symbol;
+    reg(clk) order_price = if buy { ask_price } else { bid_price };
+    reg(clk) order_qty = if buy { ask_qty } else { bid_qty };
+    Order {
+        order_valid: order_valid,
+        order_side: order_side,
+        order_symbol: order_symbol,
+        order_price: order_price,
+        order_qty: order_qty,
+    }
+}
+
+// ---- Stage 9: the whole feed handler
+entity feed_handler(
+    clk: clock,
+    rst: bool,
+    in_valid: bool,
+    in_data: uint<8>,
+    in_last: bool,
+    port: uint<16>,
+    min_edge: uint<16>,
+) -> Order {
+    let payload = inst udp_filter(clk, rst, in_valid, in_data, in_last, port);
+    let sequence = inst seq_tracker(clk, rst, payload.out_valid, payload.out_data, payload.out_last);
+    // Drop stale packets: a sequence number that isn't higher than the last one.
+    reg(clk) (last_seq, have_last, accept) reset(rst: (0, false, false)) = if sequence.seq_valid {
+        if !have_last || sequence.seq > last_seq { (sequence.seq, true, true) } else { (last_seq, have_last, false) }
+    } else {
+        (last_seq, have_last, accept)
+    };
+    let msg = inst msg_parser(clk, rst, payload.out_valid, payload.out_data, payload.out_last);
+    inst signal_gen(clk, rst, msg.msg_valid && accept, msg.msg_type, msg.symbol, msg.price_a, msg.qty_a, msg.price_b, msg.qty_b, min_edge)
+}
+
+// ---- Stage 10: order messages, one byte per cycle
+entity order_encoder(
+    clk: clock,
+    rst: bool,
+    order_valid: bool,
+    order_side: uint<8>,
+    order_symbol: uint<16>,
+    order_price: uint<64>,
+    order_qty: uint<32>,
+) -> Stream {
+    decl message, remaining, next_id;
+    let type_o: uint<8> = 79;
+    // x.concat(y) puts x in the high bits: byte 0 ('O') ends up in bits 7:0.
+    let fresh: uint<192> = order_qty.concat(order_price).concat(order_side).concat(order_symbol).concat(next_id).concat(type_o);
+    let shifted: uint<192> = message >> 8;
+    reg(clk) message: uint<192> = if order_valid { fresh } else if remaining != 0 { shifted } else { message };
+    reg(clk) remaining: uint<5> reset(rst: 0) = if order_valid { 24 } else if remaining != 0 { trunc(remaining - 1) } else { 0 };
+    reg(clk) next_id: uint<64> reset(rst: 1) = if order_valid { trunc(next_id + 1) } else { next_id };
+    let first_byte: uint<8> = trunc(message);
+    Stream { out_valid: remaining != 0, out_data: first_byte, out_last: remaining == 1 }
+}
+
+// ---- Stage 11: wire to wire
+entity tick_to_trade(
+    clk: clock,
+    rst: bool,
+    in_valid: bool,
+    in_data: uint<8>,
+    in_last: bool,
+    port: uint<16>,
+    min_edge: uint<16>,
+) -> Stream {
+    let order = inst feed_handler(clk, rst, in_valid, in_data, in_last, port, min_edge);
+    inst order_encoder(clk, rst, order.order_valid, order.order_side, order.order_symbol, order.order_price, order.order_qty)
+}
