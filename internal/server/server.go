@@ -5,7 +5,9 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -14,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -170,6 +173,24 @@ func (s *Server) ListenAndServe(ctx context.Context, ready func(url string, cour
 	return nil
 }
 
+// assetETags hashes every embedded web file, keyed by path relative to web/.
+func assetETags(static fs.FS) map[string]string {
+	tags := map[string]string{}
+	_ = fs.WalkDir(static, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(static, path)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(data)
+		tags[path] = `"` + hex.EncodeToString(sum[:8]) + `"`
+		return nil
+	})
+	return tags
+}
+
 func (s *Server) routes() (http.Handler, error) {
 	mux := http.NewServeMux()
 
@@ -195,11 +216,21 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("GET /api/submissions/{id}/logs", s.handleLogs)
 
 	static, _ := fs.Sub(webFS, "web")
+	etags := assetETags(static)
 	fileServer := http.FileServer(http.FS(static))
-	mux.Handle("GET /assets/", fileServer)
+	// Browsers must revalidate the UI on every load (cheap: 304 via ETag), so
+	// upgrading the binary never leaves a stale app.js running in the browser.
+	mux.Handle("GET /assets/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		if tag, ok := etags[strings.TrimPrefix(r.URL.Path, "/")]; ok {
+			w.Header().Set("ETag", tag)
+		}
+		fileServer.ServeHTTP(w, r)
+	}))
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		// Single-page app: every other path gets index.html.
 		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("ETag", etags["index.html"])
 		http.ServeFileFS(w, r, static, "index.html")
 	})
 	return mux, nil

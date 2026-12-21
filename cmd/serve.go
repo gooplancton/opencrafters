@@ -71,7 +71,7 @@ Example:
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return srv.ListenAndServe(ctx, func(url string, courses []*course.Course, errs []error) {
-			fmt.Printf("\n  \x1b[1mOpenCrafters\x1b[0m is running at \x1b[36m%s\x1b[0m\n\n", url)
+			fmt.Printf("\n  \x1b[1mOpenCrafters\x1b[0m %s is running at \x1b[36m%s\x1b[0m\n\n", version, url)
 			fmt.Printf("  Data directory: %s\n", paths.Home())
 			if len(courses) == 0 {
 				fmt.Printf("\n  \x1b[33mNo courses loaded.\x1b[0m Pass a course directory, e.g.\n    opencrafters serve examples/calculator\n")
