@@ -274,7 +274,7 @@ async function coursePage(token, slug) {
 
   const groups = stageGroups(c);
 
-  const stageGroups = groups.map((g) => `
+  const stageGroupsHtml = groups.map((g) => `
     <div class="stage-group">
       <h3>${esc(g.name)}</h3>
       ${g.slug ? `<div class="group-desc">${g.description_html}</div>` : `<div class="group-desc"></div>`}
@@ -307,7 +307,7 @@ async function coursePage(token, slug) {
               ${c.completion_percentage ? `<div class="stat"><b>${c.completion_percentage}%</b><span>completion rate</span></div>` : ""}
             </div>
           </div>
-          ${stageGroups}
+          ${stageGroupsHtml}
         </div>
         <aside class="card card-pad start-card">
           <h3>Start building</h3>
