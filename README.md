@@ -58,10 +58,10 @@ To rebuild the archives for an existing tag, open **Actions → Release → Run 
 ## Quick start
 
 ```bash
-git clone https://github.com/gooplancton/opencrafters   # for the example courses
-cd opencrafters
-opencrafters serve examples/calculator examples/fast-decoder examples/tick-to-trade examples/uart examples/fpga-feed-handler
+opencrafters serve
 ```
+
+The example courses in [`examples/`](examples) are built into the binary, so they're always there; `--examples=false` leaves them out. When you run `serve` inside a checkout of this repository, it serves the `examples/` directory itself, so changes to a course show up as soon as you reload the page.
 
 Open http://localhost:4000, pick **Build your own calculator** and a language, then follow the setup page:
 
@@ -84,9 +84,10 @@ Put the `opencrafters` binary on your `PATH` to use the helper commands from ins
 ## Commands
 
 ```
-opencrafters serve [course-dir|git-url...]
-                                        start the web app and git server (default port 4000);
-                                        git URLs and owner/repo are installed or updated first
+opencrafters serve [course-dir|git-url...] [--examples=false]
+                                        start the web app and git server (default port 4000) with
+                                        the example courses; git URLs and owner/repo are installed
+                                        or updated first
 opencrafters test [--previous]          test your working tree without submitting
 opencrafters submit                     commit and push
 

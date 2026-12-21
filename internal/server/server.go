@@ -31,9 +31,10 @@ var webFS embed.FS
 
 // Config configures a Server.
 type Config struct {
-	Addr       string   // listen address, e.g. 127.0.0.1:4000
-	CourseDirs []string // course directories (each containing course-definition.yml)
-	Executable string   // path to the opencrafters binary, used by git hooks
+	Addr        string   // listen address, e.g. 127.0.0.1:4000
+	CourseDirs  []string // course directories (each containing course-definition.yml)
+	ExampleDirs []string // the bundled example courses, loaded after every other course
+	Executable  string   // path to the opencrafters binary, used by git hooks
 }
 
 type Server struct {
@@ -93,6 +94,7 @@ func (s *Server) courses() ([]*course.Course, []error) {
 			}
 		}
 	}
+	dirs = append(dirs, s.cfg.ExampleDirs...)
 	var out []*course.Course
 	var errs []error
 	seen := map[string]bool{}

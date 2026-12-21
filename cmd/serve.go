@@ -17,8 +17,9 @@ import (
 )
 
 var (
-	serveHost string
-	servePort int
+	serveHost     string
+	servePort     int
+	serveExamples bool
 )
 
 var serveCmd = &cobra.Command{
@@ -27,8 +28,10 @@ var serveCmd = &cobra.Command{
 	Long: `Start the OpenCrafters web app and git server.
 
 Courses are loaded from the arguments, from $OPENCRAFTERS_HOME/courses
-(see "opencrafters course add"), and from the current directory if it is
-inside a course. An argument can be a course directory or a git repository:
+(see "opencrafters course add"), from the current directory if it is
+inside a course, and from the example courses bundled with OpenCrafters
+(--examples=false to leave them out). Inside a checkout of the OpenCrafters
+repository, the examples/ directory is served directly, so edits show up live. An argument can be a course directory or a git repository:
 git URLs and GitHub owner/repo names are installed first (cloned, with their
 tester fetched) or updated if already installed.
 
@@ -59,10 +62,18 @@ Example:
 			}
 		}
 
+		var exampleDirs []string
+		if serveExamples {
+			if exampleDirs, err = install.ExampleDirs(); err != nil {
+				fmt.Fprintf(os.Stderr, "warning: couldn't load the example courses: %v\n", err)
+			}
+		}
+
 		srv, err := server.New(server.Config{
-			Addr:       fmt.Sprintf("%s:%d", serveHost, servePort),
-			CourseDirs: dirs,
-			Executable: exe,
+			Addr:        fmt.Sprintf("%s:%d", serveHost, servePort),
+			CourseDirs:  dirs,
+			ExampleDirs: exampleDirs,
+			Executable:  exe,
 		})
 		if err != nil {
 			return err
@@ -92,4 +103,5 @@ Example:
 func init() {
 	serveCmd.Flags().StringVar(&serveHost, "host", "127.0.0.1", "interface to listen on")
 	serveCmd.Flags().IntVarP(&servePort, "port", "p", 4000, "port to listen on")
+	serveCmd.Flags().BoolVar(&serveExamples, "examples", true, "also serve the example courses bundled with OpenCrafters")
 }
