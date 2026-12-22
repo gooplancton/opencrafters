@@ -1,0 +1,3 @@
+attributes:
+  required_executable: "swim (the Spade build tool)"
+  user_editable_file: "src/main.spade"

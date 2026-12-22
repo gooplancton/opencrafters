@@ -1,0 +1,28 @@
+// Stage 1: the arithmetic logic unit.
+//
+// Each later stage adds a unit (a `fn` or an `entity`) to this file.
+
+/// A comparison's result as a register value: 1 or 0.
+fn flag(b: bool) -> uint<32> {
+    if b { 1 } else { 0 }
+}
+
+fn alu(a: uint<32>, b: uint<32>, op: uint<4>) -> uint<32> {
+    let result: uint<32> = 0;
+    // Uncomment the code below to pass the first stage
+    // let shift = b & 31;
+    // let result = match op {
+    //     0b0000 => trunc(a + b),                       // ADD
+    //     0b1000 => trunc(a - b),                       // SUB
+    //     0b0001 => a << shift,                         // SLL
+    //     0b0010 => flag(a.as_int() < b.as_int()),      // SLT
+    //     0b0011 => flag(a < b),                        // SLTU
+    //     0b0100 => a ^ b,                              // XOR
+    //     0b0101 => a >> shift,                         // SRL
+    //     0b1101 => (a.as_int() >>> shift.as_int()).as_uint(), // SRA
+    //     0b0110 => a | b,                              // OR
+    //     0b0111 => a & b,                              // AND
+    //     _ => 0,
+    // };
+    result
+}

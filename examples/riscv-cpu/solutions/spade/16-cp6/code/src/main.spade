@@ -1,0 +1,455 @@
+// Reference solution for every stage of "Build your own RISC-V CPU".
+
+// ---- Stage 1: the ALU
+fn flag(b: bool) -> uint<32> {
+    if b { 1 } else { 0 }
+}
+
+fn alu(a: uint<32>, b: uint<32>, op: uint<4>) -> uint<32> {
+    let shift = b & 31;
+    match op {
+        0b0000 => trunc(a + b),                       // ADD
+        0b1000 => trunc(a - b),                       // SUB
+        0b0001 => a << shift,                         // SLL
+        0b0010 => flag(a.as_int() < b.as_int()),      // SLT
+        0b0011 => flag(a < b),                        // SLTU
+        0b0100 => a ^ b,                              // XOR
+        0b0101 => a >> shift,                         // SRL
+        0b1101 => (a.as_int() >>> shift.as_int()).as_uint(), // SRA
+        0b0110 => a | b,                              // OR
+        0b0111 => a & b,                              // AND
+        _ => 0,
+    }
+}
+
+// ---- Stage 2: the register file
+struct ReadPorts {
+    rs1_data: uint<32>,
+    rs2_data: uint<32>,
+}
+
+entity regfile(clk: clock, rs1: uint<5>, rs2: uint<5>, we: bool, rd: uint<5>, wdata: uint<32>) -> ReadPorts {
+    let registers: Memory<uint<32>, 32> = inst std::mem::clocked_memory(clk, [(we, rd, wdata)]);
+    let a = inst std::mem::read_memory(registers, rs1);
+    let b = inst std::mem::read_memory(registers, rs2);
+    ReadPorts$(rs1_data: if rs1 == 0 { 0 } else { a }, rs2_data: if rs2 == 0 { 0 } else { b })
+}
+
+// ---- Stage 3: immediates
+
+/// N bits of an instruction, starting at bit `low`.
+fn bits<#uint N>(instr: uint<32>, low: uint<32>) -> uint<N> {
+    trunc(instr >> low)
+}
+
+fn sign_extend<#uint N>(value: uint<N>) -> uint<32> {
+    let wide: int<32> = sext(value.as_int());
+    wide.as_uint()
+}
+
+fn imm_gen(instr: uint<32>) -> uint<32> {
+    let top: uint<1> = bits(instr, 31);
+    let zero: uint<1> = 0;
+    match bits::<7>(instr, 0) {
+        // S: stores
+        0b0100011 => sign_extend(bits::<7>(instr, 25).concat(bits::<5>(instr, 7))),
+        // B: branches
+        0b1100011 => sign_extend(top.concat(bits::<1>(instr, 7)).concat(bits::<6>(instr, 25)).concat(bits::<4>(instr, 8)).concat(zero)),
+        // U: lui and auipc
+        0b0110111 => instr & 0xfffff000,
+        0b0010111 => instr & 0xfffff000,
+        // J: jal
+        0b1101111 => sign_extend(top.concat(bits::<8>(instr, 12)).concat(bits::<1>(instr, 20)).concat(bits::<10>(instr, 21)).concat(zero)),
+        // I: everything else
+        _ => sign_extend(bits::<12>(instr, 20)),
+    }
+}
+
+// ---- Stages 4 to 9: decoding, shared by both CPUs
+enum Kind {
+    Lui,
+    Auipc,
+    Jal,
+    Jalr,
+    Branch,
+    Load,
+    Store,
+    OpImm,
+    Op,
+    Other, // fence and ecall
+}
+
+struct Decoded {
+    kind: Kind,
+    funct3: uint<3>,
+    rs1: uint<5>,
+    rs2: uint<5>,
+    rd: uint<5>, // 0 when no register is written
+    alu_op: uint<4>,
+    imm: uint<32>,
+    uses_rs1: bool,
+    uses_rs2: bool,
+}
+
+fn decode(instr: uint<32>) -> Decoded {
+    let kind = match bits::<7>(instr, 0) {
+        0b0110111 => Kind::Lui,
+        0b0010111 => Kind::Auipc,
+        0b1101111 => Kind::Jal,
+        0b1100111 => Kind::Jalr,
+        0b1100011 => Kind::Branch,
+        0b0000011 => Kind::Load,
+        0b0100011 => Kind::Store,
+        0b0010011 => Kind::OpImm,
+        0b0110011 => Kind::Op,
+        _ => Kind::Other,
+    };
+    let funct3: uint<3> = bits(instr, 12);
+    let alternate: uint<1> = bits(instr, 30);
+    let zero: uint<1> = 0;
+    // Everything except OP and OP-IMM adds. In OP-IMM, bit 30 belongs to the
+    // immediate unless the instruction is a shift.
+    let alu_op: uint<4> = match kind {
+        Kind::Op => alternate.concat(funct3),
+        Kind::OpImm => (if funct3 == 0b101 { alternate } else { zero }).concat(funct3),
+        _ => 0,
+    };
+    let (writes_rd, uses_rs1, uses_rs2) = match kind {
+        Kind::Lui => (true, false, false),
+        Kind::Auipc => (true, false, false),
+        Kind::Jal => (true, false, false),
+        Kind::Jalr => (true, true, false),
+        Kind::Branch => (false, true, true),
+        Kind::Load => (true, true, false),
+        Kind::Store => (false, true, true),
+        Kind::OpImm => (true, true, false),
+        Kind::Op => (true, true, true),
+        Kind::Other => (false, false, false),
+    };
+    Decoded$(
+        kind: kind,
+        funct3: funct3,
+        rs1: bits(instr, 15),
+        rs2: bits(instr, 20),
+        rd: if writes_rd { bits(instr, 7) } else { 0 },
+        alu_op: alu_op,
+        imm: imm_gen(instr),
+        uses_rs1: uses_rs1,
+        uses_rs2: uses_rs2,
+    )
+}
+
+/// The ALU's result: a value, a memory address or a branch target.
+fn execute(d: Decoded, pc: uint<32>, rs1_data: uint<32>, rs2_data: uint<32>) -> uint<32> {
+    let a = match d.kind {
+        Kind::Lui => 0,
+        Kind::Auipc => pc,
+        Kind::Jal => pc,
+        Kind::Branch => pc,
+        _ => rs1_data,
+    };
+    let b = match d.kind {
+        Kind::Op => rs2_data,
+        _ => d.imm,
+    };
+    alu(a, b, d.alu_op)
+}
+
+/// Whether the pc goes somewhere else than pc + 4.
+fn jumps(d: Decoded, a: uint<32>, b: uint<32>) -> bool {
+    match d.kind {
+        Kind::Jal => true,
+        Kind::Jalr => true,
+        Kind::Branch => match d.funct3 {
+            0b000 => a == b,
+            0b001 => a != b,
+            0b100 => a.as_int() < b.as_int(),
+            0b101 => a.as_int() >= b.as_int(),
+            0b110 => a < b,
+            _ => a >= b,
+        },
+        _ => false,
+    }
+}
+
+fn is_load(d: Decoded) -> bool {
+    match d.kind {
+        Kind::Load => true,
+        _ => false,
+    }
+}
+
+fn is_store(d: Decoded) -> bool {
+    match d.kind {
+        Kind::Store => true,
+        _ => false,
+    }
+}
+
+/// How far the accessed bytes are from bit 0 of the memory word, in bits.
+fn lane_shift(addr: uint<32>) -> uint<32> {
+    (addr & 3) << 3
+}
+
+fn load_value(funct3: uint<3>, addr: uint<32>, word: uint<32>) -> uint<32> {
+    let shifted = word >> lane_shift(addr);
+    match funct3 {
+        0b000 => sign_extend(bits::<8>(shifted, 0)),
+        0b001 => sign_extend(bits::<16>(shifted, 0)),
+        0b100 => shifted & 0xff,
+        0b101 => shifted & 0xffff,
+        _ => shifted,
+    }
+}
+
+fn store_mask(funct3: uint<3>, addr: uint<32>) -> uint<4> {
+    let lane: uint<4> = trunc(addr & 3);
+    match funct3 {
+        0b000 => 0b0001 << lane,
+        0b001 => 0b0011 << lane,
+        _ => 0b1111,
+    }
+}
+
+// ---- The single-cycle CPU
+struct CpuOutput {
+    imem_addr: uint<32>,
+    retire_valid: bool,
+    retire_pc: uint<32>,
+    retire_rd: uint<5>,
+    retire_wdata: uint<32>,
+    dmem_addr: uint<32>,
+    dmem_wdata: uint<32>,
+    dmem_wmask: uint<4>,
+    halted: bool,
+}
+
+entity cpu(clk: clock, rst: bool, imem_rdata: uint<32>, dmem_rdata: uint<32>) -> CpuOutput {
+    decl pc, halted, value;
+    let running = !rst && !halted;
+    let d = decode(imem_rdata);
+    let regs = inst regfile(clk, d.rs1, d.rs2, running && d.rd != 0, d.rd, value);
+    let result = execute(d, pc, regs.rs1_data, regs.rs2_data);
+    let pc_plus_4: uint<32> = trunc(pc + 4);
+    let value = match d.kind {
+        Kind::Load => load_value(d.funct3, result, dmem_rdata),
+        Kind::Jal => pc_plus_4,
+        Kind::Jalr => pc_plus_4,
+        _ => result,
+    };
+    let next_pc = if jumps(d, regs.rs1_data, regs.rs2_data) { result & 0xfffffffe } else { pc_plus_4 };
+    reg(clk) pc: uint<32> reset(rst: 0) = if halted { pc } else { next_pc };
+    reg(clk) halted: bool reset(rst: false) = halted || imem_rdata == 0x00000073;
+    CpuOutput$(
+        imem_addr: pc,
+        retire_valid: running,
+        retire_pc: pc,
+        retire_rd: d.rd,
+        retire_wdata: value,
+        dmem_addr: result,
+        dmem_wdata: regs.rs2_data << lane_shift(result),
+        dmem_wmask: if running && is_store(d) { store_mask(d.funct3, result) } else { 0 },
+        halted: halted,
+    )
+}
+
+// ---- Stage 10: a UART next to the memory
+struct TxOutput {
+    tx: bool,
+    ready: bool,
+}
+
+entity uart_tx(clk: clock, rst: bool, divisor: uint<16>, data: uint<8>, valid: bool) -> TxOutput {
+    let last: uint<16> = trunc(divisor - 1);
+    let stop: uint<1> = 1;
+    let start: uint<1> = 0;
+    decl bits_left, timer, frame;
+    let ready = bits_left == 0;
+    let bit_done = !ready && timer == 0;
+    reg(clk) bits_left: uint<4> reset(rst: 0) = if ready {
+        if valid { 10 } else { 0 }
+    } else if bit_done {
+        trunc(bits_left - 1)
+    } else {
+        bits_left
+    };
+    reg(clk) timer: uint<16> reset(rst: 0) = if ready || bit_done { last } else { trunc(timer - 1) };
+    reg(clk) frame: uint<10> = if ready { stop.concat(data).concat(start) } else if bit_done { frame >> 1 } else { frame };
+    TxOutput$(tx: ready || frame.lsb(), ready: ready)
+}
+
+struct SocOutput {
+    imem_addr: uint<32>,
+    tx: bool,
+    dmem_addr: uint<32>,
+    dmem_wdata: uint<32>,
+    dmem_wmask: uint<4>,
+}
+
+entity soc(clk: clock, rst: bool, divisor: uint<16>, imem_rdata: uint<32>, dmem_rdata: uint<32>) -> SocOutput {
+    decl cpu_rdata;
+    let core = inst cpu(clk, rst, imem_rdata, cpu_rdata);
+    let is_uart = bits::<4>(core.dmem_addr, 28) == 1;
+    let send = is_uart && bits::<1>(core.dmem_addr, 2) == 0 && core.dmem_wmask.lsb();
+    let uart = inst uart_tx(clk, rst, divisor, trunc(core.dmem_wdata), send);
+    let cpu_rdata = if is_uart { flag(uart.ready) } else { dmem_rdata };
+    SocOutput$(
+        imem_addr: core.imem_addr,
+        tx: uart.tx,
+        dmem_addr: core.dmem_addr,
+        dmem_wdata: core.dmem_wdata,
+        dmem_wmask: if is_uart { 0 } else { core.dmem_wmask },
+    )
+}
+
+// ---- Stage 15: branch prediction
+struct Prediction {
+    predict_taken: bool,
+    predict_target: uint<32>,
+}
+
+entity branch_predictor(
+    clk: clock,
+    rst: bool,
+    pc: uint<32>,
+    update_valid: bool,
+    update_pc: uint<32>,
+    update_taken: bool,
+    update_target: uint<32>,
+) -> Prediction {
+    let index: uint<6> = bits(pc, 2);
+    let update_index: uint<6> = bits(update_pc, 2);
+    decl valid, counter;
+    let allocate = update_valid && update_taken;
+    let tags: Memory<uint<24>, 64> = inst std::mem::clocked_memory(clk, [(allocate, update_index, bits(update_pc, 8))]);
+    let targets: Memory<uint<32>, 64> = inst std::mem::clocked_memory(clk, [(allocate, update_index, update_target)]);
+
+    let one: uint<64> = 1;
+    let valid_bit = (valid >> zext(index)).lsb();
+    let update_valid_bit = (valid >> zext(update_index)).lsb();
+    let update_tag = inst std::mem::read_memory(tags, update_index);
+    let hit = update_valid_bit && update_tag == bits::<24>(update_pc, 8);
+    let next_counter: uint<2> = if !hit {
+        2
+    } else if update_taken {
+        if counter == 3 { 3 } else { trunc(counter + 1) }
+    } else {
+        if counter == 0 { 0 } else { trunc(counter - 1) }
+    };
+    let counters: Memory<uint<2>, 64> = inst std::mem::clocked_memory(clk, [(update_valid && (hit || update_taken), update_index, next_counter)]);
+    let counter = inst std::mem::read_memory(counters, update_index);
+    reg(clk) valid: uint<64> reset(rst: 0) = if allocate { valid | (one << zext(update_index)) } else { valid };
+
+    let tag = inst std::mem::read_memory(tags, index);
+    let lookup = inst std::mem::read_memory(counters, index);
+    Prediction$(
+        predict_taken: valid_bit && tag == bits::<24>(pc, 8) && lookup >= 2,
+        predict_target: inst std::mem::read_memory(targets, index),
+    )
+}
+
+// ---- Stages 11 to 16: the five-stage pipeline
+struct PipelineOutput {
+    imem_addr: uint<32>,
+    retire_valid: bool,
+    retire_pc: uint<32>,
+    retire_rd: uint<5>,
+    retire_wdata: uint<32>,
+    dmem_addr: uint<32>,
+    dmem_wdata: uint<32>,
+    dmem_wmask: uint<4>,
+}
+
+/// The newest value of a register: from the memory stage, then write back, then `value`.
+fn forward(rs: uint<5>, value: uint<32>, mem_rd: uint<5>, mem_value: uint<32>, wb_rd: uint<5>, wb_value: uint<32>) -> uint<32> {
+    if rs == 0 {
+        0
+    } else if rs == mem_rd {
+        mem_value
+    } else if rs == wb_rd {
+        wb_value
+    } else {
+        value
+    }
+}
+
+entity cpu_pipelined(clk: clock, rst: bool, imem_rdata: uint<32>, dmem_rdata: uint<32>) -> PipelineOutput {
+    // Set by later stages of the pipeline.
+    decl stall;    // decode waits for a load
+    decl redirect; // execute found out that fetch went the wrong way
+    decl ex_next_pc, ex_valid, ex_pc, ex_d, ex_taken, wb_rd, wb_value;
+
+    // ---- Fetch
+    decl if_pc;
+    let updates = ex_valid && match ex_d.kind {
+        Kind::Branch => true,
+        Kind::Jal => true,
+        Kind::Jalr => true,
+        _ => false,
+    };
+    let prediction = inst branch_predictor(clk, rst, if_pc, updates, ex_pc, ex_taken, ex_next_pc);
+    let if_next_pc: uint<32> = if prediction.predict_taken { prediction.predict_target } else { trunc(if_pc + 4) };
+    reg(clk) if_pc: uint<32> reset(rst: 0) = if redirect { ex_next_pc } else if stall { if_pc } else { if_next_pc };
+
+    reg(clk) id_valid: bool reset(rst: false) = !redirect;
+    reg(clk) (id_pc, id_instr, id_predicted): (uint<32>, uint<32>, uint<32>) = if stall {
+        (id_pc, id_instr, id_predicted)
+    } else {
+        (if_pc, imem_rdata, if_next_pc)
+    };
+
+    // ---- Decode
+    let d = decode(id_instr);
+    let regs = inst regfile(clk, d.rs1, d.rs2, wb_rd != 0, wb_rd, wb_value);
+    // The register being written this cycle isn't in the register file yet.
+    let a = if d.rs1 == wb_rd && wb_rd != 0 { wb_value } else { regs.rs1_data };
+    let b = if d.rs2 == wb_rd && wb_rd != 0 { wb_value } else { regs.rs2_data };
+    let needs_ex = ex_d.rd != 0 && ((d.uses_rs1 && d.rs1 == ex_d.rd) || (d.uses_rs2 && d.rs2 == ex_d.rd));
+    let stall = id_valid && ex_valid && is_load(ex_d) && needs_ex;
+
+    reg(clk) ex_valid: bool reset(rst: false) = id_valid && !stall && !redirect;
+    reg(clk) ex_pc: uint<32> = id_pc;
+    reg(clk) ex_predicted: uint<32> = id_predicted;
+    reg(clk) ex_d: Decoded = d;
+    reg(clk) ex_rs1_data: uint<32> = a;
+    reg(clk) ex_rs2_data: uint<32> = b;
+
+    // ---- Execute
+    decl mem_rd, mem_value;
+    let ex_a = forward(ex_d.rs1, ex_rs1_data, mem_rd, mem_value, wb_rd, wb_value);
+    let ex_b = forward(ex_d.rs2, ex_rs2_data, mem_rd, mem_value, wb_rd, wb_value);
+    let ex_result = execute(ex_d, ex_pc, ex_a, ex_b);
+    let ex_pc_plus_4: uint<32> = trunc(ex_pc + 4);
+    let ex_taken = jumps(ex_d, ex_a, ex_b);
+    let ex_next_pc = if ex_taken { ex_result & 0xfffffffe } else { ex_pc_plus_4 };
+    let redirect = ex_valid && ex_next_pc != ex_predicted;
+
+    reg(clk) mem_valid: bool reset(rst: false) = ex_valid;
+    reg(clk) mem_pc: uint<32> = ex_pc;
+    reg(clk) mem_d: Decoded = ex_d;
+    reg(clk) mem_rd: uint<5> reset(rst: 0) = if ex_valid { ex_d.rd } else { 0 };
+    reg(clk) mem_value: uint<32> = match ex_d.kind {
+        Kind::Jal => ex_pc_plus_4,
+        Kind::Jalr => ex_pc_plus_4,
+        _ => ex_result,
+    };
+    reg(clk) mem_rs2_data: uint<32> = ex_b;
+
+    // ---- Memory
+    reg(clk) wb_valid: bool reset(rst: false) = mem_valid;
+    reg(clk) wb_pc: uint<32> = mem_pc;
+    reg(clk) wb_rd: uint<5> reset(rst: 0) = mem_rd;
+    reg(clk) wb_value: uint<32> = if is_load(mem_d) { load_value(mem_d.funct3, mem_value, dmem_rdata) } else { mem_value };
+
+    // ---- Write back
+    PipelineOutput$(
+        imem_addr: if_pc,
+        retire_valid: wb_valid,
+        retire_pc: wb_pc,
+        retire_rd: wb_rd,
+        retire_wdata: wb_value,
+        dmem_addr: mem_value,
+        dmem_wdata: mem_rs2_data << lane_shift(mem_value),
+        dmem_wmask: if mem_valid && is_store(mem_d) { store_mask(mem_d.funct3, mem_value) } else { 0 },
+    )
+}

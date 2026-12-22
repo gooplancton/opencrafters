@@ -1,0 +1,142 @@
+slug: "riscv-cpu"
+name: "Build your own RISC-V CPU"
+short_name: "RISC-V CPU"
+release_status: "beta"
+
+description_md: |-
+  RISC-V is the open instruction set behind a new generation of processors. In this challenge
+  you'll build a CPU that runs it, starting from an adder and ending with a pipelined core that
+  runs programs compiled from C.
+
+  Along the way you'll learn about instruction encoding, datapaths, memory-mapped devices,
+  pipelining, forwarding, hazards and branch prediction.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about instruction sets, datapaths, pipelining and hazards
+
+completion_percentage: 15
+
+languages:
+  - slug: "systemverilog"
+  - slug: "spade"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Caches"
+  sample_extension_idea_description: "A CPU with instruction and data caches in front of a slow memory"
+
+extensions:
+  - slug: "pipelining"
+    name: "Pipelining"
+    description_markdown: |
+      In this challenge extension you'll build a second, faster CPU: a classic five-stage pipeline
+      that works on five instructions at once.
+
+      Along the way you'll learn about data and control hazards, forwarding, stalls, flushes and
+      branch prediction, and measure your CPU in cycles per instruction.
+
+stages:
+  - slug: "al1"
+    name: "The ALU"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll build the part of a CPU that computes: the arithmetic logic unit.
+
+  - slug: "rf2"
+    name: "The register file"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll build the CPU's 32 registers, including one that's always zero.
+
+  - slug: "im3"
+    name: "Immediates"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll reassemble the constants that RISC-V scatters across its instructions.
+
+  - slug: "fe4"
+    name: "First instructions"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll connect your building blocks into a CPU that fetches and executes instructions.
+
+  - slug: "br5"
+    name: "Branches"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, your CPU will learn to make decisions, and run its first loops.
+
+  - slug: "jp6"
+    name: "Jumps"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll add the two instructions behind every function call and return.
+
+  - slug: "ld7"
+    name: "Loads"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll read bytes, halfwords and words from memory.
+
+  - slug: "st8"
+    name: "Stores"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll write to memory without touching the neighbouring bytes.
+
+  - slug: "ha9"
+    name: "Programs written in C"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, your CPU will run programs compiled by GCC, from quicksort to a 6-queens solver.
+
+  - slug: "hw1"
+    name: "Hello, world!"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll attach a serial port to your CPU, and it will say hello.
+
+  # Pipelining
+
+  - slug: "pl1"
+    primary_extension_slug: "pipelining"
+    name: "Five stages"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll split your CPU into a pipeline that works on five instructions at once.
+
+  - slug: "fw2"
+    primary_extension_slug: "pipelining"
+    name: "Forwarding"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll pass results straight to the instructions that are waiting for them.
+
+  - slug: "ls3"
+    primary_extension_slug: "pipelining"
+    name: "Load-use stalls"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll make the pipeline wait when a loaded value is needed too soon.
+
+  - slug: "fl4"
+    primary_extension_slug: "pipelining"
+    name: "Flushing"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll discard the instructions fetched after a taken branch.
+
+  - slug: "bp5"
+    primary_extension_slug: "pipelining"
+    name: "A branch predictor"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll build a circuit that guesses where a branch goes from its history.
+
+  - slug: "cp6"
+    primary_extension_slug: "pipelining"
+    name: "Cycles per instruction"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll put your predictor to work and beat a cycle budget on real programs.
