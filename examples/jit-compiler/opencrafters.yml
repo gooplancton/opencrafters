@@ -1,0 +1,6 @@
+# OpenCrafters settings for this course.
+#
+# Tests run in Docker so your generated code always runs on Linux, whatever
+# your computer: on x86-64 machines it's x86-64 code, on Apple Silicon it's
+# arm64 code. On Linux, OPENCRAFTERS_RUNNER=native works too.
+runner: docker

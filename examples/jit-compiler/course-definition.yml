@@ -1,0 +1,152 @@
+slug: "jit-compiler"
+name: "Build your own JIT compiler"
+short_name: "JIT compiler"
+release_status: "beta"
+
+description_md: |-
+  JavaScript, Java and Lua run fast because their runtimes write machine code while your program
+  runs. In this challenge you'll build an interpreter for a small bytecode, then a compiler that
+  turns it into x86-64 or arm64 instructions in memory, and jumps into them.
+
+  Along the way you'll learn about instruction encoding, calling conventions, executable memory,
+  register allocation and on-stack replacement.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about machine code, calling conventions and optimization
+
+completion_percentage: 10
+
+languages:
+  - slug: "rust"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Inlining"
+  sample_extension_idea_description: "A compiler that copies small functions into their callers"
+
+extensions:
+  - slug: "optimizer"
+    name: "Optimizer"
+    description_markdown: |
+      In this challenge extension you'll make your compiler generate good code: values stay in
+      registers, comparisons and jumps become one step, and constants disappear at compile time.
+
+      Along the way you'll learn about register allocation, liveness analysis, constant folding
+      and dead code elimination.
+
+  - slug: "tiering"
+    name: "Tiered compilation"
+    description_markdown: |
+      In this challenge extension you'll run programs like a JavaScript engine does: start in the
+      interpreter, notice what's hot, and switch to compiled code, even in the middle of a loop.
+
+      Along the way you'll learn about execution counters and on-stack replacement.
+
+stages:
+  # --- The interpreter ---
+  - slug: "rc1"
+    name: "Return a constant"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll parse and run your first bytecode program, which returns a constant.
+
+  - slug: "ar2"
+    name: "Interpret arithmetic"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll add arithmetic, bitwise operations and comparisons on 64-bit integers.
+
+  - slug: "br3"
+    name: "Interpret jumps"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll add labels and jumps, enough to write loops.
+
+  - slug: "cl4"
+    name: "Interpret calls"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll add functions with their own registers, and recursion.
+
+  - slug: "mm5"
+    name: "Memory and traps"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll add memory and printing, and stop programs that divide by zero, access
+      memory out of bounds or recurse forever.
+
+  # --- The compiler ---
+  - slug: "xm6"
+    name: "Executable memory"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll write machine code into memory, make it executable, and call it.
+
+  - slug: "jc7"
+    name: "Compile arithmetic"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll generate machine code for every arithmetic instruction.
+
+  - slug: "jb8"
+    name: "Compile jumps"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll compile loops, patching jumps to code that doesn't exist yet.
+
+  - slug: "jf9"
+    name: "Compile calls"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll make compiled functions call each other.
+
+  - slug: "hp1"
+    name: "Call back into Rust"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll compile memory accesses, and call a Rust function from machine code to
+      print.
+
+  - slug: "tp2"
+    name: "Compile traps"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll stop compiled code from anywhere, however deep in nested calls.
+
+  # --- Optimizer ---
+  - slug: "ra3"
+    name: "Register allocation"
+    primary_extension_slug: "optimizer"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll keep the most used values in machine registers instead of memory.
+
+  - slug: "cb4"
+    name: "Compare and branch"
+    primary_extension_slug: "optimizer"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll merge comparisons with the jumps that use them.
+
+  - slug: "kf5"
+    name: "Fold constants"
+    primary_extension_slug: "optimizer"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll compute constants at compile time and remove the code nobody needs.
+
+  # --- Tiered compilation ---
+  - slug: "hc6"
+    name: "Hot functions"
+    primary_extension_slug: "tiering"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll count calls, and only compile the functions that are worth it.
+
+  - slug: "os7"
+    name: "On-stack replacement"
+    primary_extension_slug: "tiering"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll jump from the interpreter into compiled code in the middle of a loop.
