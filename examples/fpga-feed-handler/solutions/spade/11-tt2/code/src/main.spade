@@ -27,7 +27,7 @@ struct CounterOutput {
 entity stream_counter(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_last: bool) -> CounterOutput {
     reg(clk) bytes: uint<32> reset(rst: 0) = if in_valid { trunc(bytes + 1) } else { bytes };
     reg(clk) packets: uint<16> reset(rst: 0) = if in_valid && in_last { trunc(packets + 1) } else { packets };
-    CounterOutput { packets: packets, bytes: bytes }
+    CounterOutput$(packets: packets, bytes: bytes)
 }
 
 // ---- Stage 2: header fields at fixed offsets (big-endian)
@@ -46,7 +46,7 @@ entity header_parser(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in
     reg(clk) dst_port: uint<16> = if in_valid && (index == 36 || index == 37) { trunc(dst_port.concat(in_data)) } else { dst_port };
     reg(clk) udp_len: uint<16> = if in_valid && (index == 38 || index == 39) { trunc(udp_len.concat(in_data)) } else { udp_len };
     reg(clk) hdr_valid: bool reset(rst: false) = in_valid && index == 41;
-    HeaderOutput { hdr_valid: hdr_valid, ethertype: ethertype, ip_proto: ip_proto, dst_port: dst_port, udp_len: udp_len }
+    HeaderOutput$(hdr_valid: hdr_valid, ethertype: ethertype, ip_proto: ip_proto, dst_port: dst_port, udp_len: udp_len)
 }
 
 // ---- Stages 3 and 4: UDP filtering, without padding
@@ -61,7 +61,7 @@ entity udp_filter(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_la
     reg(clk) out_valid: bool reset(rst: false) = forward;
     reg(clk) out_data: uint<8> = in_data;
     reg(clk) out_last: bool reset(rst: false) = forward && offset == last_offset;
-    Stream { out_valid: out_valid, out_data: out_data, out_last: out_last }
+    Stream$(out_valid: out_valid, out_data: out_data, out_last: out_last)
 }
 
 // ---- Stage 5: little-endian sequence numbers
@@ -83,7 +83,7 @@ entity seq_tracker(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_l
     let expected: uint<64> = trunc(previous + one);
     reg(clk) seq_valid: bool reset(rst: false) = at_end;
     reg(clk) gap: bool reset(rst: false) = if at_end { have_previous && assembled != expected } else { gap };
-    SeqOutput { seq_valid: seq_valid, seq: seq, gap: gap }
+    SeqOutput$(seq_valid: seq_valid, seq: seq, gap: gap)
 }
 
 // ---- Stage 6: messages
@@ -126,7 +126,7 @@ entity msg_parser(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_la
     reg(clk) price_b: uint<64> = if in_messages && position >= 15 && position <= 22 { in_data.concat(price_b_upper) } else { price_b };
     reg(clk) qty_b: uint<32> = if in_messages && position >= 23 && position <= 26 { in_data.concat(qty_b_upper) } else { qty_b };
     reg(clk) msg_valid: bool reset(rst: false) = at_end;
-    Message {
+    Message$(
         msg_valid: msg_valid,
         msg_type: msg_type,
         symbol: symbol,
@@ -134,7 +134,7 @@ entity msg_parser(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, in_la
         qty_a: qty_a,
         price_b: price_b,
         qty_b: qty_b,
-    }
+    )
 }
 
 // ---- Stage 7: reference prices in block RAM
@@ -160,7 +160,7 @@ entity ref_table(
     let rd_shift: uint<256> = zext(rd_symbol);
     reg(clk) known: uint<256> reset(rst: 0) = if wr_en { known | (one << wr_shift) } else { known };
     reg(clk) rd_known: bool reset(rst: false) = (known >> rd_shift).lsb();
-    RefOutput { rd_price: rd_price, rd_known: rd_known }
+    RefOutput$(rd_price: rd_price, rd_known: rd_known)
 }
 
 // ---- Stage 8: the trading signal, a two-stage pipeline
@@ -208,13 +208,13 @@ entity signal_gen(
     reg(clk) order_symbol = q_symbol;
     reg(clk) order_price = if buy { ask_price } else { bid_price };
     reg(clk) order_qty = if buy { ask_qty } else { bid_qty };
-    Order {
+    Order$(
         order_valid: order_valid,
         order_side: order_side,
         order_symbol: order_symbol,
         order_price: order_price,
         order_qty: order_qty,
-    }
+    )
 }
 
 // ---- Stage 9: the whole feed handler
@@ -258,7 +258,7 @@ entity order_encoder(
     reg(clk) remaining: uint<5> reset(rst: 0) = if order_valid { 24 } else if remaining != 0 { trunc(remaining - 1) } else { 0 };
     reg(clk) next_id: uint<64> reset(rst: 1) = if order_valid { trunc(next_id + 1) } else { next_id };
     let first_byte: uint<8> = trunc(message);
-    Stream { out_valid: remaining != 0, out_data: first_byte, out_last: remaining == 1 }
+    Stream$(out_valid: remaining != 0, out_data: first_byte, out_last: remaining == 1)
 }
 
 // ---- Stage 11: wire to wire

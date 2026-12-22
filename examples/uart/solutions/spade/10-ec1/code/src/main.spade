@@ -72,8 +72,8 @@ entity uart_tx(clk: clock, rst: bool, divisor: uint<16>, data: uint<8>, valid: b
         },
     };
     match state {
-        TxState::Idle => TxOutput { tx: true, ready: true },
-        TxState::Sending(frame, _, _) => TxOutput { tx: frame.lsb(), ready: false },
+        TxState::Idle => TxOutput$(tx: true, ready: true),
+        TxState::Sending(frame, _, _) => TxOutput$(tx: frame.lsb(), ready: false),
     }
 }
 
@@ -119,7 +119,7 @@ entity uart_rx(clk: clock, rst: bool, divisor: uint<16>, rx: bool) -> RxOutput {
     reg(clk) valid: bool reset(rst: false) = at_stop_sample && rx;
     reg(clk) error: bool reset(rst: false) = at_stop_sample && !rx;
     reg(clk) data: uint<8> reset(rst: 0) = if at_stop_sample { stop_data } else { data };
-    RxOutput { data: data, valid: valid, error: error }
+    RxOutput$(data: data, valid: valid, error: error)
 }
 
 // ---- Stage 9: FIFOs
@@ -144,7 +144,7 @@ entity fifo(clk: clock, rst: bool, push: bool, push_data: uint<8>, pop: bool) ->
     reg(clk) count: uint<5> reset(rst: 0) = trunc(grown - pop_amount);
     let memory: Memory<uint<8>, 16> = inst std::mem::clocked_memory(clk, [(do_push, write_ptr, push_data)]);
     let head = inst std::mem::read_memory(memory, read_ptr);
-    FifoOutput { pop_data: head, empty: empty, full: full, count: count }
+    FifoOutput$(pop_data: head, empty: empty, full: full, count: count)
 }
 
 // ---- Stage 10: the echo device

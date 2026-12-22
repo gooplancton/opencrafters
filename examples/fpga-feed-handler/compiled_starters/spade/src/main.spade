@@ -14,5 +14,5 @@ entity stream_counter(clk: clock, rst: bool, in_valid: bool, in_data: uint<8>, i
     // Uncomment the code below to pass the first stage
     // reg(clk) bytes: uint<32> reset(rst: 0) = if in_valid { trunc(bytes + 1) } else { bytes };
     // reg(clk) packets: uint<16> reset(rst: 0) = if in_valid && in_last { trunc(packets + 1) } else { packets };
-    CounterOutput { packets: packets, bytes: bytes }
+    CounterOutput$(packets: packets, bytes: bytes)
 }
