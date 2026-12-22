@@ -1,0 +1,172 @@
+slug: "qr-reader"
+name: "Build your own QR code reader"
+short_name: "QR code reader"
+release_status: "beta"
+
+description_md: |-
+  QR codes survive bad cameras, odd angles and coffee stains. In this challenge you'll build a
+  reader that finds a QR code in an image and extracts the text, starting from raw pixels.
+
+  Along the way you'll learn about thresholding, masks, bit packing, Reed-Solomon error
+  correction and perspective transforms.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about image processing, bit packing and error correction
+
+completion_percentage: 20
+
+languages:
+  - slug: "rust"
+
+marketing:
+  difficulty: medium
+  sample_extension_idea_title: "Live camera"
+  sample_extension_idea_description: "A reader that scans QR codes from a webcam, frame by frame"
+
+extensions:
+  - slug: "correction"
+    name: "Error correction"
+    description_markdown: |
+      In this challenge extension you'll read symbols that are partly damaged, with Reed-Solomon
+      error correction.
+
+      Along the way you'll learn about arithmetic in finite fields, syndromes, and how to find
+      and fix errors without knowing where they are.
+
+  - slug: "photos"
+    name: "Real-world photos"
+    description_markdown: |
+      In this challenge extension you'll read symbols the way a camera sees them: rotated, at an
+      angle, in bad light and with noise.
+
+      Along the way you'll learn about finder patterns, perspective transforms and adaptive
+      thresholding.
+
+stages:
+  # --- From pixels to modules ---
+  - slug: "im1"
+    name: "Read the image"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll parse a grayscale image in one of the simplest image formats there is.
+
+  - slug: "th2"
+    name: "Dark and light"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll turn shades of gray into black and white, and find where the symbol is.
+
+  - slug: "gr3"
+    name: "The module grid"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll measure the squares of a QR code and turn the image into a grid.
+
+  # --- From modules to codewords ---
+  - slug: "fm4"
+    name: "Format information"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll read the 15 bits that say how the rest of the symbol is encoded.
+
+  - slug: "bc5"
+    name: "Damaged format information"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll recover the format information when some of its bits are wrong.
+
+  - slug: "um6"
+    name: "Remove the mask"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll undo the pattern that's laid over the data to make it easier to scan.
+
+  - slug: "cw7"
+    name: "Read the codewords"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll follow the zigzag path through the symbol to collect its bytes.
+
+  # --- From codewords to text ---
+  - slug: "by8"
+    name: "Byte mode"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll decode your first message.
+
+  - slug: "na9"
+    name: "Digits and capitals"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll decode the compact numeric and alphanumeric modes.
+
+  - slug: "sg1"
+    name: "Mixed segments"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll decode messages that switch between modes along the way.
+
+  # --- Larger symbols ---
+  - slug: "al2"
+    name: "Alignment patterns"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll read versions 2 to 6, which have an extra pattern in the way.
+
+  - slug: "bl3"
+    name: "Interleaved blocks"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll read symbols up to version 10, which shuffle several blocks of data together.
+
+  # --- Error correction ---
+  - slug: "sy1"
+    name: "Detect errors"
+    difficulty: hard
+    primary_extension_slug: "correction"
+    marketing_md: |-
+      In this stage, you'll implement arithmetic in GF(256) and compute the syndromes of each block.
+
+  - slug: "lo2"
+    name: "Locate errors"
+    difficulty: hard
+    primary_extension_slug: "correction"
+    marketing_md: |-
+      In this stage, you'll work out which codewords are wrong from the syndromes alone.
+
+  - slug: "fx3"
+    name: "Fix errors"
+    difficulty: hard
+    primary_extension_slug: "correction"
+    marketing_md: |-
+      In this stage, you'll repair scratched and stained symbols, and read them as if nothing happened.
+
+  # --- Real-world photos ---
+  - slug: "fp1"
+    name: "Find the finder patterns"
+    difficulty: medium
+    primary_extension_slug: "photos"
+    marketing_md: |-
+      In this stage, you'll find the three big squares of a QR code, wherever they are in the image.
+
+  - slug: "rt2"
+    name: "Rotated symbols"
+    difficulty: medium
+    primary_extension_slug: "photos"
+    marketing_md: |-
+      In this stage, you'll read symbols at any angle.
+
+  - slug: "pv3"
+    name: "Perspective"
+    difficulty: hard
+    primary_extension_slug: "photos"
+    marketing_md: |-
+      In this stage, you'll read symbols photographed from the side, with a perspective transform.
+
+  - slug: "lt4"
+    name: "Bad light"
+    difficulty: hard
+    primary_extension_slug: "photos"
+    marketing_md: |-
+      In this stage, you'll read symbols with uneven light, noise and blur.
