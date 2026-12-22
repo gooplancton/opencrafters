@@ -1,0 +1,9 @@
+{
+  "name": "opencrafters-qr-reader",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}
