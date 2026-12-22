@@ -1,0 +1,173 @@
+slug: "market-maker"
+name: "Build your own market maker"
+short_name: "market maker"
+release_status: "beta"
+
+description_md: |-
+  Whenever you buy a stock, somebody has to sell it to you. Usually that's a market maker, a
+  trader who always offers both to buy and to sell. In this challenge you'll build one, and let
+  it trade in simulated markets.
+
+  Along the way you'll learn about order books, spreads, inventory risk, adverse selection and
+  hedging. You don't need to know anything about finance.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about order books, spreads, inventory risk and hedging
+
+completion_percentage: 25
+
+languages:
+  - slug: "python"
+
+marketing:
+  difficulty: medium
+  sample_extension_idea_title: "Options"
+  sample_extension_idea_description: "A market maker that quotes options, and hedges them with the stock"
+
+extensions:
+  - slug: "inventory"
+    name: "Inventory risk"
+    description_markdown: |
+      In this challenge extension you'll control the biggest risk of a market maker: owning too much
+      of something when its price falls.
+
+      Along the way you'll learn about position limits, skewed quotes, volatility and the
+      Avellaneda-Stoikov model.
+
+  - slug: "adverse"
+    name: "Adverse selection"
+    description_markdown: |
+      In this challenge extension you'll deal with traders who know more than you do.
+
+      Along the way you'll learn about markouts, Bayesian updates, the Glosten-Milgrom model and
+      the signals that hide in order books and trades.
+
+  - slug: "realistic"
+    name: "Real-world markets"
+    description_markdown: |
+      In this challenge extension you'll handle what makes real markets harder than models: fees,
+      queues, news and competitors.
+
+      Along the way you'll learn about maker rebates, price-time priority and hedge ratios.
+
+stages:
+  - slug: "bk1"
+    name: "The order book"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll read an order book, and find the best prices to buy and sell at.
+
+  - slug: "lv2"
+    name: "Order book updates"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll keep the order book up to date as orders come and go.
+
+  - slug: "qt3"
+    name: "Two-sided quotes"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll offer to buy and to sell, at prices the exchange accepts.
+
+  - slug: "pn4"
+    name: "Position and profit"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll keep track of what you own, and what it's worth.
+
+  - slug: "at5"
+    name: "Where profit comes from"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll separate what you earn as a market maker from what you win or lose by luck.
+
+  - slug: "mk6"
+    name: "Your first market"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll quote in a live simulated market, and make your first profit.
+
+  - slug: "sk1"
+    name: "Lean against your position"
+    difficulty: medium
+    primary_extension_slug: "inventory"
+    marketing_md: |-
+      In this stage, you'll stop your position from growing out of control.
+
+  - slug: "as2"
+    name: "The Avellaneda-Stoikov model"
+    difficulty: medium
+    primary_extension_slug: "inventory"
+    marketing_md: |-
+      In this stage, you'll implement the most famous formula in market making.
+
+  - slug: "vl3"
+    name: "Measure volatility"
+    difficulty: easy
+    primary_extension_slug: "inventory"
+    marketing_md: |-
+      In this stage, you'll estimate how nervous the market is.
+
+  - slug: "mo1"
+    name: "Markouts"
+    difficulty: medium
+    primary_extension_slug: "adverse"
+    marketing_md: |-
+      In this stage, you'll measure whether your trades were good ones, a little later.
+
+  - slug: "gm2"
+    name: "Why there's a spread"
+    difficulty: medium
+    primary_extension_slug: "adverse"
+    marketing_md: |-
+      In this stage, you'll calculate the quotes that break even against traders who know more than you.
+
+  - slug: "mp3"
+    name: "The microprice"
+    difficulty: medium
+    primary_extension_slug: "adverse"
+    marketing_md: |-
+      In this stage, you'll find a better estimate of the price than the middle of the order book.
+
+  - slug: "tx4"
+    name: "Informed traders"
+    difficulty: hard
+    primary_extension_slug: "adverse"
+    marketing_md: |-
+      In this stage, you'll notice when somebody knows something, and protect yourself.
+
+  - slug: "fe1"
+    name: "Fees and rebates"
+    difficulty: easy
+    primary_extension_slug: "realistic"
+    marketing_md: |-
+      In this stage, you'll take the exchange's fees into account.
+
+  - slug: "qu2"
+    name: "Your place in the queue"
+    difficulty: medium
+    primary_extension_slug: "realistic"
+    marketing_md: |-
+      In this stage, you'll track how many orders are ahead of yours.
+
+  - slug: "nw3"
+    name: "News"
+    difficulty: medium
+    primary_extension_slug: "realistic"
+    marketing_md: |-
+      In this stage, you'll survive announcements that move the price in an instant.
+
+  - slug: "hg4"
+    name: "Hedging"
+    difficulty: hard
+    primary_extension_slug: "realistic"
+    marketing_md: |-
+      In this stage, you'll offset your risk with a second instrument.
+
+  - slug: "cp5"
+    name: "The competition"
+    difficulty: hard
+    primary_extension_slug: "realistic"
+    marketing_md: |-
+      In this stage, you'll compete with other market makers for the same customers.
