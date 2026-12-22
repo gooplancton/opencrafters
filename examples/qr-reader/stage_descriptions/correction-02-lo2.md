@@ -12,7 +12,7 @@ The last codeword of the block belongs to the power 0, the one before that to 1,
 
 ### The error locator polynomial
 
-The trick is to look for a polynomial that has a root for every error:
+The trick is to look for a polynomial that has a **root** for every error, a value of x for which it's 0. Here, the roots are 1/X₁, 1/X₂ and so on:
 
 ```
 Λ(x) = (1 - X₁·x)(1 - X₂·x)... = 1 + Λ₁·x + Λ₂·x² + ...
@@ -41,7 +41,7 @@ for i in 0 .. n-1:
         m += 1
 ```
 
-`L` is the number of errors. All the arithmetic is in GF(256), so `-` is XOR. To divide, subtract the logarithms.
+`L` is the number of errors found so far. `B` is the Λ from before the last time `L` grew, `b` is how far off its prediction was, and `m` counts the steps since then. All the arithmetic is in GF(256), so `-` is XOR.
 
 ### Finding the roots
 

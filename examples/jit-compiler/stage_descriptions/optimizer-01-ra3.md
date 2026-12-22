@@ -23,7 +23,7 @@ Use **callee-saved** registers: calls and helpers don't change them, so nothing 
 |--------------------------------------|-----------------------------|
 | `rbx`, `rbp`, `r12` to `r15`         | `x19` to `x28`              |
 
-One of them holds your context pointer. On x86-64, `push` is `50 + r` and `pop` is `58 + r` (with a `41` in front for `r8` and up).
+One of them holds your context pointer.
 
 ### Operating in place
 

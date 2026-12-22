@@ -21,7 +21,7 @@ addi x3, x0, 3              IF   ID   EX   MEM  WB
 
 An instruction still takes five cycles, but one **finishes** every cycle, and each cycle can be much shorter.
 
-The registers between two stages hold everything the instruction needs later: its `pc`, its `rd`, its control signals. An instruction in WB must use its own `rd`, not the one of whatever is being decoded at that moment.
+The registers between two stages hold everything the instruction needs later: its `pc`, its `rd`, and its **control signals**: what the decoder found out about it, such as the ALU operation and whether it writes a register. An instruction in WB must use its own `rd`, not the one of whatever is being decoded at that moment.
 
 ### The pipelined CPU
 

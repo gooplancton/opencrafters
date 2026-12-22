@@ -22,7 +22,7 @@ Name it `branch_predictor`:
 | `predict_taken`  | output    | 1     | a taken branch is predicted at `pc`                     |
 | `predict_target` | output    | 32    | its target (can be anything if `predict_taken` is 0)    |
 
-The table has **64 entries**. An address uses the entry given by its bits 7 to 2. Different branches can share an entry, so each one also stores a **tag**, bits 31 to 8 of the address, and a valid bit, which the reset clears. An entry **matches** an address if it's valid and the tag is the same.
+The table has **64 entries**. An address uses the entry given by its bits 7 to 2 (bits 1 and 0 are always 0, because instructions are 4 bytes long). Different branches can share an entry, so each one also stores a **tag**, bits 31 to 8 of the address, and a valid bit, which the reset clears. An entry **matches** an address if it's valid and the tag is the same.
 
 **Prediction** (combinational): `predict_taken` is 1 if the entry for `pc` matches and its counter is 2 or 3. `predict_target` is the entry's target.
 

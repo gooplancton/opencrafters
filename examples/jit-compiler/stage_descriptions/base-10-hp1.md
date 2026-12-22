@@ -40,6 +40,8 @@ struct Context {
 
 A small **entry stub** saves the callee-saved registers, sets up this register, calls `main`, then restores everything and returns to Rust.
 
+To save registers, x86-64 has `push`, which subtracts 8 from `rsp` and stores a register there, and `pop`, which does the reverse. `push` is `50 + r` and `pop` is `58 + r`, where `r` is the register's number. For `r8` to `r15`, put `41` in front and use the number minus 8: `push r15` is `41 57`. Pop in the opposite order. On arm64, use `str` and `ldr`, as for the slots.
+
 These instructions access a cell in memory:
 
 | Architecture | Code                                    | Instruction                    |
@@ -71,5 +73,6 @@ All accesses are in bounds in this stage.
 
 ### Notes
 
+- The entry stub is a function that Rust calls, so its own arguments (such as the context pointer) arrive in the registers in which `main` expects something else. Be careful about the order in which you move them.
 - Output from your helper and the result of `main` must end up in the right order. If they use different buffers, flush them carefully.
 - Only call helpers for things that are rare or slow anyway. Loads and stores should be a few machine instructions.

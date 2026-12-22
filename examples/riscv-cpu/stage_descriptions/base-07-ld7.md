@@ -17,7 +17,7 @@ The memory always returns the whole **aligned word**: for `dmem_addr` = `0x1002`
 
 ### Loads
 
-Loads have the opcode `0000011`. The address is `rs1 + imm`.
+Loads have the opcode `0000011`. The address is `rs1 + imm`. In assembly, that's written as `imm(rs1)`: `lw x1, 8(x2)` loads the word at address `x2 + 8` into `x1`.
 
 | `funct3` | Instruction | Loads                                 |
 |----------|-------------|---------------------------------------|

@@ -12,13 +12,13 @@ sub x4, x1, x5         IF   ID   EX   MEM  WB
 
 ### Forwarding
 
-**Forwarding** (or bypassing) takes the value directly from the pipeline register it's in. For each operand of the instruction in EX:
+**Forwarding** (or bypassing) takes the value directly from the pipeline register it's in. So for each operand of the instruction in EX, there are now three possible sources:
 
-1. If the instruction in **MEM** writes that register, use its result.
-2. Otherwise, if the instruction in **WB** writes it, use the value it's writing.
-3. Otherwise, use the value read in ID.
+- the result of the instruction in **MEM**
+- the value that the instruction in **WB** is about to write
+- the value that was read from the register file in ID
 
-The order matters. In `addi x1, x1, 1` repeated several times, both MEM and WB hold a value for `x1`, and only the newest one is right.
+A small circuit compares the operand's register number with the `rd` of the instructions in MEM and WB, and picks the right source. Sometimes more than one source matches. To see which one must win, draw the diagram for `addi x1, x1, 1` three times in a row.
 
 ### The third case
 

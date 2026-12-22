@@ -30,7 +30,7 @@ The tester first runs a short program with a `fence` and an `ecall`, followed by
 - a search for palindromes
 - a solver for the 6-queens puzzle, which is recursive
 
-Each one starts by clearing the registers and setting up a stack, then calls `main`, whose result ends up in `x10`.
+Each one starts by clearing the registers and setting up a **stack**, the part of memory where functions keep their local variables and return addresses. By convention, `x2` (also called `sp`, for stack pointer) holds its address. Then it calls `main`, whose result ends up in `x10`. To your CPU, all of these are ordinary registers and ordinary memory.
 
 ### Notes
 

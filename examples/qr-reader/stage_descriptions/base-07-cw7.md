@@ -2,14 +2,14 @@ In this stage, you'll collect the bytes that are stored in the symbol. The stand
 
 ### The path through the symbol
 
-The bits are placed in columns that are **two modules wide**, starting in the bottom right corner. The first column pair goes up, the next one goes down, and so on. In each row, the right module comes first:
+The bits are placed in columns that are **two modules wide**, starting in the bottom right corner. The first column pair goes up, the next one goes down, and so on. In each row, the right module comes first. The numbers show the order in which you read the modules:
 
 ```
 going up        going down
   7 6              1 0
   5 4              3 2
   3 2              5 4
-  1 0 <- start     7 6
+  1 0 <- first     7 6
 ```
 
 - **Skip** every module that belongs to a function pattern, and continue with the next one. A codeword can continue on the other side of a pattern, or in the next column pair.

@@ -52,6 +52,8 @@ Fields, from the top bit to the bottom: `funct7` = `instr[31:25]`, `rs2` = `inst
 | `0110111` | `lui` (load upper immediate)                               | `imm`                                   |
 | `0010111` | `auipc` (add upper immediate to pc)                        | `pc + imm`                              |
 
+Why `lui` and `auipc`? The immediate of `addi` only has 12 bits, too few for most addresses and large constants. `lui` sets the upper 20 bits, and an `addi` after it adds the lower 12. `auipc` does the same, but relative to the current instruction, so a program can find its data wherever it's loaded.
+
 For OP, the ALU operation is `{instr[30], funct3}`: that's where stage 1's numbers come from.
 
 ### Tests

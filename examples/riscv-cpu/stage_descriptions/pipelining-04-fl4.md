@@ -31,6 +31,6 @@ Each taken branch or jump may cost 2 cycles, and each load-use stall 1 cycle. Up
 
 ### Notes
 
-- What if a stall and a flush happen in the same cycle? The stalled instruction is on the wrong path, so the flush must win.
+- What if a stall and a flush happen in the same cycle? Think about which instruction is being stalled, and whether it should run at all.
 - Branches and `jalr` read registers, so their operands need forwarding too, and they can cause load-use stalls.
 - The link of `jal` and `jalr` is a result like any other, and must be forwarded.

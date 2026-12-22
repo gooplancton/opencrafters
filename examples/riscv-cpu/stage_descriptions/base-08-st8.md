@@ -17,7 +17,7 @@ The memory is written on the rising clock edge, at the word that contains `dmem_
 
 ### Stores
 
-Stores have the opcode `0100011`. The address is `rs1 + imm`, and the value comes from `rs2`.
+Stores have the opcode `0100011`. The address is `rs1 + imm`, and the value comes from `rs2`. In assembly, the value comes first: `sw x6, 4(x5)` stores `x6` at address `x5 + 4`.
 
 | `funct3` | Instruction | Stores                     |
 |----------|-------------|----------------------------|

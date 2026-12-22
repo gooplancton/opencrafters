@@ -2,7 +2,18 @@ In this stage, you'll build the **register file**: the 32 registers that instruc
 
 ### Registers in RISC-V
 
-There are 32 registers of 32 bits, `x0` to `x31`. Most instructions read two of them (`rs1` and `rs2`, for "source") and write one (`rd`, for "destination"), so the register file needs two read ports and one write port.
+There are 32 registers of 32 bits, `x0` to `x31`. Most instructions read two of them (`rs1` and `rs2`, for "source") and write one (`rd`, for "destination"), so the register file needs two **read ports** and one **write port**: a port is a set of wires for one access per cycle.
+
+### Reading assembly
+
+Instructions are 32-bit numbers, but people write them as **assembly**, with one line per instruction. In RISC-V assembly, the destination comes first:
+
+```
+add  x3, x1, x2      # x3 = x1 + x2
+addi x1, x2, 5       # x1 = x2 + 5   (the "i" stands for immediate: a constant)
+```
+
+### The zero register
 
 `x0` is special: it **always reads as 0**, and writes to it are ignored. That's surprisingly useful. For example, "load the constant 5 into x1" is simply `addi x1, x0, 5`, and an instruction whose result nobody needs can write it to `x0`.
 

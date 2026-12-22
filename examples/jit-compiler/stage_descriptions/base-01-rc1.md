@@ -4,6 +4,8 @@ In this stage, you'll run the smallest possible program: one that returns a cons
 
 ### The bytecode
 
+A **bytecode** is an instruction set for a virtual machine: simple instructions, like those of a real CPU, that are executed by a program instead of by hardware. Java, Python and WebAssembly all work this way. Most bytecodes are binary, but this one is text, so it's easy to read.
+
 Programs are text files with one instruction per line:
 
 ```
@@ -17,7 +19,7 @@ func main
 - `const r1, 42` sets register `r1` to 42.
 - `ret r1` ends the function and returns the value of `r1`.
 
-Every function has 16 **registers**, `r0` to `r15`. A register holds a signed 64-bit integer, and is `0` until it's set.
+Every function has 16 **registers**, `r0` to `r15`. They're its only variables. A register holds a signed 64-bit integer, and is `0` until it's set.
 
 Indentation doesn't matter, and there can be blank lines and comments anywhere. Operands are separated by commas.
 

@@ -4,7 +4,7 @@ In this stage, you'll compile jumps.
 
 Machine code jumps by a **distance**, not to an address, so your code works wherever `mmap` puts it.
 
-**x86-64**: the distance is a signed 32-bit number of bytes, counted from the **end** of the jump.
+**x86-64**: the distance is a signed 32-bit number of bytes, counted from the **end** of the jump. In the table, `rel32` stands for these 4 bytes, least significant first.
 
 | Bytes           | Instruction                             |
 |-----------------|-----------------------------------------|
@@ -13,7 +13,7 @@ Machine code jumps by a **distance**, not to an address, so your code works wher
 | `0f 84` rel32   | `je`: jumps if the values were equal    |
 | `0f 85` rel32   | `jne`: jumps if they were different     |
 
-**arm64**: the distance is a signed number of **instructions** (4 bytes each), counted from the **start** of the jump, in a field of 19 or 26 bits.
+**arm64**: the distance is a signed number of **instructions** (4 bytes each), counted from the **start** of the jump, in a field of 19 or 26 bits (`imm19` and `imm26`).
 
 | Word                                      | Instruction                             |
 |-------------------------------------------|-----------------------------------------|
@@ -40,7 +40,7 @@ $ ./your_program.sh jit triangle.jasm 10
 
 The tester will run the same loops as before, a program with jumps over thousands of instructions, and random programs.
 
-Then it will start a loop that would take hours, and look at the CPU's program counter 40 times. At least half of the time, it must be in your generated code.
+Then it will start a loop that would take hours, and look at the CPU's **program counter**, the address of the instruction it's running, 40 times. At least half of the time, it must be in your generated code.
 
 ### Notes
 

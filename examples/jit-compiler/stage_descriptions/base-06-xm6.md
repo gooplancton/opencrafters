@@ -4,7 +4,11 @@ The new `jit` command does the same as `run`, but compiles the program instead o
 
 ### Machine code
 
-A function is just bytes in memory. These return 42, following the C calling convention, in which the result goes in a specific register:
+A CPU has its own **registers**: a few very fast variables, built into the hardware, that most instructions work on. On x86-64 they have names like `rax`, and on arm64 `x0` to `x30`.
+
+A function is just bytes in memory that the CPU interprets as instructions. People write those as **assembly**, with one line per instruction. In this challenge, the destination always comes first: `mov rax, 42` puts 42 in `rax`.
+
+For Rust to call your function, both sides have to agree on where arguments and results go. This agreement is called a **calling convention**, and `extern "C"` selects the one C uses on your platform. It puts the result in `rax` or `x0`, so these functions return 42:
 
 **x86-64** (result in `rax`)
 
@@ -29,7 +33,7 @@ So `movz x0, 42` is `0xd2800540`, and a full 64-bit constant takes one `movz` an
 
 ### Executable memory
 
-A `Vec<u8>` won't do: the operating system doesn't let the CPU run code from ordinary memory. Ask for your own pages instead, with these functions of the C library (Rust programs already link to it, so there's nothing to install):
+A `Vec<u8>` won't do: the operating system doesn't let the CPU run code from ordinary memory. Ask for your own **pages** instead (the blocks, usually of 4096 bytes, for which the system keeps track of what's allowed), with these functions of the C library (Rust programs already link to it, so there's nothing to install):
 
 ```rust
 use std::ffi::{c_int, c_long, c_void};
@@ -46,10 +50,10 @@ const MAP_PRIVATE: c_int = 0x02;
 const MAP_ANONYMOUS: c_int = 0x20;
 ```
 
-1. Map memory that's **readable and writable**. `mmap` returns `-1` if it fails.
+1. Map memory that's **readable and writable**. Pass a null pointer as `addr` to let the system choose the address, and `-1` as `fd` and 0 as `offset`, because no file is involved. `mmap` returns `-1` if it fails.
 2. Copy your code into it.
 3. On arm64, flush the instruction cache (see below).
-4. Use `mprotect` to make it **readable and executable**.
+4. Use `mprotect` to make it **readable and executable**. It returns 0 if it worked.
 5. Turn the pointer into a function with `std::mem::transmute::<*const u8, extern "C" fn() -> i64>(ptr)`, and call it.
 
 Memory must never be writable and executable at the same time. This rule is known as W^X ("write xor execute"): it stops attackers who can write to memory from running what they wrote.

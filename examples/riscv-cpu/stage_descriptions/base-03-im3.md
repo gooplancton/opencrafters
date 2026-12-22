@@ -12,7 +12,17 @@ Every RV32I instruction is 32 bits. The low 7 bits are the **opcode**, which det
 | U      | `0110111` (LUI), `0010111` (AUIPC)                           | `imm[31:12]` = `instr[31:12]`, `imm[11:0]` = 0                         |
 | J      | `1101111` (JAL)                                              | `imm[20]` = `instr[31]`, `imm[19:12]` = `instr[19:12]`, `imm[11]` = `instr[20]`, `imm[10:1]` = `instr[30:21]`, `imm[0]` = 0 |
 
-It looks chaotic, but there's a reason: each immediate bit comes from as few different places as possible, which keeps the hardware small. And `instr[31]` is always the sign bit.
+Here, `imm[11:5]` means bits 11 to 5 of the immediate, and `instr[31:25]` bits 31 to 25 of the instruction. As an example, this is `addi x1, x0, 5`, which is the number `0x00500093`:
+
+```
+imm[11:0]      rs1    funct3  rd     opcode
+000000000101   00000  000     00001  0010011
+5              x0             x1     OP-IMM
+```
+
+In the B and J formats, the immediate is the distance of a jump in bytes. Instructions never start at an odd address, so bit 0 is always 0 and isn't stored.
+
+The table looks chaotic, but there's a reason: each immediate bit comes from as few different places as possible, which keeps the hardware small. And `instr[31]` is always the sign bit.
 
 Immediates are **sign-extended** to 32 bits: the top bit is copied into all the higher ones. For example, the 12-bit immediate `0xfff` becomes `0xffffffff`, which is -1.
 

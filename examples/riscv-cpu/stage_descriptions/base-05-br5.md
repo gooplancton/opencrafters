@@ -27,5 +27,5 @@ instruction #8 should be at pc 0x00000020, after `blt x1, x2, 0x20` at pc 0x0000
 
 ### Notes
 
-- The ALU can do either the comparison or the addition, but you need both in the same cycle. One way out: let the ALU compute `pc + imm`, and compare with a small separate circuit.
-- The lowest bit of `funct3` inverts the condition, so three comparisons are enough for six branches.
+- The ALU can do either the comparison or the addition, but you need both in the same cycle. So one of them needs a circuit of its own.
+- Look at the bits of `funct3` in the table: you need fewer than six comparisons.

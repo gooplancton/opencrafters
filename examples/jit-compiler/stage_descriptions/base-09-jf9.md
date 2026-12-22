@@ -24,6 +24,8 @@ A calling convention also splits the registers in two groups:
 | **caller-saved**: a call can change them                    | `rax`, `rcx`, `rdx`, `rsi`, `rdi`, `r8` to `r11`        | `x0` to `x17`    |
 | **callee-saved**: a function must restore them if it uses them | `rbx`, `rbp`, `r12` to `r15`                         | `x19` to `x28`, and `x29`, `x30` |
 
+The part of the stack that belongs to one call of a function is its **stack frame**. Every call gets a new one, so recursion just works.
+
 If every bytecode register lives in a stack slot, a call can't overwrite them, because the callee has its own slots. That's the reason to start with a template compiler.
 
 ### Tests

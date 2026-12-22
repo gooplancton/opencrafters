@@ -2,7 +2,7 @@ So far, you've ignored more than half of some symbols: the error correction code
 
 ### A different kind of arithmetic
 
-QR codes use **Reed-Solomon** codes. They're based on polynomials, whose coefficients are bytes. But with ordinary arithmetic, bytes overflow and divisions leave remainders. So the calculations are done in **GF(256)**, a set of 256 numbers with its own rules:
+QR codes use **Reed-Solomon** codes. They're based on polynomials, whose coefficients are bytes. But with ordinary arithmetic, bytes overflow and divisions leave remainders. So the calculations are done in **GF(256)**, a set of 256 numbers with its own rules. It's a **finite field**: every result is again one of the 256 numbers, and every division (except by 0) comes out even.
 
 - **Adding** and **subtracting** are both XOR.
 - **Multiplying** by 2 is a shift to the left. If the result doesn't fit in 8 bits, XOR it with `0x11d`.
@@ -16,7 +16,8 @@ Starting from 1 and multiplying by 2 over and over gives every value from 1 to 2
 So every number except 0 is a power of 2. Store the powers in a table (`exp`), and the reverse in another one (`log`), and multiplying becomes adding:
 
 ```
-a * b = exp[(log[a] + log[b]) % 255]     (or 0, if a or b is 0)
+a * b = exp[(log[a] + log[b]) % 255]           (or 0, if a or b is 0)
+a / b = exp[(log[a] + 255 - log[b]) % 255]     (or 0, if a is 0)
 ```
 
 ### Syndromes

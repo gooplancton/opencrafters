@@ -1,4 +1,4 @@
-In this stage, you'll read symbols that are seen at an angle. Parts that are further away look smaller, and the square becomes an irregular quadrilateral.
+In this stage, you'll read symbols that were photographed from the side instead of straight on. Parts that are further away look smaller, and the square becomes an irregular quadrilateral.
 
 ### Perspective transforms
 
@@ -16,7 +16,7 @@ a·x + b·y + c - g·x·u - h·y·u = u
 d·x + e·y + f - g·x·v - h·y·v = v
 ```
 
-So **four** points give 8 equations with 8 unknowns. Solve them with Gaussian elimination.
+So **four** points give 8 equations with 8 unknowns. Solve them with **Gaussian elimination**: use one equation to remove an unknown from all the others, and repeat until each equation has only one left.
 
 ### The fourth point
 
