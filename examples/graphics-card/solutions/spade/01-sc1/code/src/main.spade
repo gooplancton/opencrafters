@@ -1,0 +1,21 @@
+// Stage 1: which pixel is being drawn?
+//
+// Each later stage adds a unit (a `fn` or an `entity`) to this file.
+struct Timing {
+    x: uint<10>,
+    y: uint<10>,
+}
+
+entity video_timing(clk: clock, rst: bool) -> Timing {
+    let x: uint<10> = 0;
+    let y: uint<10> = 0;
+    reg(clk) x: uint<10> reset(rst: 0) = if x == 799 { 0 } else { trunc(x + 1) };
+    reg(clk) y: uint<10> reset(rst: 0) = if x != 799 {
+        y // still on the same line
+    } else if y == 524 {
+        0 // the end of the picture: back to the top
+    } else {
+        trunc(y + 1)
+    };
+    Timing$(x: x, y: y)
+}

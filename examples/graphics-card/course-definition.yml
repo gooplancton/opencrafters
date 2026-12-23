@@ -1,0 +1,124 @@
+slug: "graphics-card"
+name: "Build your own graphics card"
+short_name: "graphics card"
+release_status: "beta"
+
+description_md: |-
+  Every picture on your monitor arrives as a stream of ones and zeros on a few thin wires. In
+  this challenge you'll build the hardware that sends it: a graphics card with an HDMI output.
+
+  Along the way you'll learn about video timing, the TMDS encoding, serial links, tile maps and
+  sprites. It ends with a game of Pong that runs without a processor.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about video timing, HDMI signals, tile maps and sprites
+
+completion_percentage: 20
+
+languages:
+  - slug: "systemverilog"
+  - slug: "spade"
+
+marketing:
+  difficulty: medium
+  sample_extension_idea_title: "3D graphics"
+  sample_extension_idea_description: "A graphics card that draws triangles into a frame buffer"
+
+extensions:
+  - slug: "graphics"
+    name: "Text, tiles and sprites"
+    description_markdown: |
+      In this challenge extension you'll draw the way computers and game consoles did in the
+      1980s, when there wasn't enough memory for all the pixels of a picture.
+
+      Along the way you'll learn about fonts, tile maps, scrolling and sprites, and build Pong.
+
+stages:
+  - slug: "sc1"
+    name: "The beam"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll count through every pixel of the screen, 60 times per second.
+
+  - slug: "sy2"
+    name: "Sync signals"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll tell the monitor where a line ends, and where the picture ends.
+
+  - slug: "cb3"
+    name: "Color bars"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll draw your first picture: a classic test pattern.
+
+  - slug: "bx4"
+    name: "A moving box"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll animate a box that bounces around the screen.
+
+  - slug: "pt5"
+    name: "The first picture"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll connect the parts into a complete video signal.
+
+  - slug: "tm6"
+    name: "Fewer bit flips"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll start with TMDS, the encoding on every HDMI cable.
+
+  - slug: "dc7"
+    name: "As many ones as zeros"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll keep the voltage on the cable balanced.
+
+  - slug: "ct8"
+    name: "Control codes"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll send the sync signals through the same wires.
+
+  - slug: "sr9"
+    name: "One bit at a time"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll send ten bits over a single wire.
+
+  - slug: "hd0"
+    name: "The HDMI cable"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll connect all the channels, and a monitor will show your picture.
+
+  - slug: "tx1"
+    name: "Text"
+    difficulty: medium
+    primary_extension_slug: "graphics"
+    marketing_md: |-
+      In this stage, you'll fill the screen with characters from a font.
+
+  - slug: "tl2"
+    name: "Scrolling tiles"
+    difficulty: medium
+    primary_extension_slug: "graphics"
+    marketing_md: |-
+      In this stage, you'll draw a landscape that's larger than the screen.
+
+  - slug: "sp3"
+    name: "Sprites"
+    difficulty: hard
+    primary_extension_slug: "graphics"
+    marketing_md: |-
+      In this stage, you'll put moving characters in front of the background.
+
+  - slug: "pg4"
+    name: "Pong"
+    difficulty: hard
+    primary_extension_slug: "graphics"
+    marketing_md: |-
+      In this stage, you'll build a game in hardware, and play it on your graphics card.

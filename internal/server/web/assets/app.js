@@ -104,6 +104,8 @@ class AnsiRenderer {
       if (m[2] === "m") this.apply(m[1]);
       // OSC 7777 carries a waveform (base64 JSON) emitted by hardware course testers.
       if (m[3] === "7777") out += renderWaveform(m[4]);
+      // OSC 7779 carries pictures (base64 JSON), e.g. what a graphics card should show and what it shows.
+      if (m[3] === "7779") out += renderImages(m[4]);
       // OSC 7778 hide/show: text meant for terminals only (e.g. a text waveform).
       if (m[3] === "7778") this.hidden = m[4] === "hide";
     }
@@ -204,6 +206,21 @@ function renderWaveform(b64) {
     }
   });
   return `<div class="wave"><div class="wave-title">${esc(w.title || "Waveform")}</div><div class="wave-scroll"><svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">${svg}</svg></div></div>`;
+}
+
+// Renders {title, images: [{label, width, height, png}]} side by side. png is base64.
+function renderImages(b64) {
+  let p;
+  try { p = JSON.parse(atob(b64)); } catch { return ""; }
+  const images = (Array.isArray(p.images) ? p.images : []).filter((i) => /^[A-Za-z0-9+/=]+$/.test(i.png));
+  if (!images.length) return "";
+  const figures = images.map((i) => {
+    const width = Number(i.width) || 1, height = Number(i.height) || 1;
+    // Small pictures are enlarged by a whole factor, so their pixels stay sharp squares.
+    const shown = width * Math.max(1, Math.min(8, Math.floor(400 / width)));
+    return `<figure style="flex-basis:${Math.min(shown, images.length > 1 ? 400 : 640)}px"><img src="data:image/png;base64,${i.png}" width="${width}" height="${height}" alt="${esc(i.label || "")}"><figcaption>${esc(i.label || "")}</figcaption></figure>`;
+  }).join("");
+  return `<div class="wave"><div class="wave-title">${esc(p.title || "Picture")}</div><div class="pictures">${figures}</div></div>`;
 }
 
 // ---------------------------------------------------------------- router

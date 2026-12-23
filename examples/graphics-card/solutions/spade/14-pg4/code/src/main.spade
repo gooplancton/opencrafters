@@ -1,0 +1,352 @@
+// Reference solution for every stage of "Build your own graphics card".
+
+// ---- Stages 1 and 2: where the beam is, for 640x480 at 60 Hz
+struct Timing {
+    x: uint<10>,
+    y: uint<10>,
+    hsync: bool,
+    vsync: bool,
+    visible: bool,
+}
+
+entity video_timing(clk: clock, rst: bool) -> Timing {
+    decl x, y;
+    let line_done = x == 799;
+    reg(clk) x: uint<10> reset(rst: 0) = if line_done { 0 } else { trunc(x + 1) };
+    reg(clk) y: uint<10> reset(rst: 0) = if !line_done { y } else if y == 524 { 0 } else { trunc(y + 1) };
+    Timing$(
+        x: x,
+        y: y,
+        hsync: x < 656 || x >= 752,
+        vsync: y < 490 || y >= 492,
+        visible: x < 640 && y < 480,
+    )
+}
+
+/// The lowest M bits of a number.
+fn low<#uint N, #uint M>(value: uint<N>) -> uint<M> {
+    trunc(value)
+}
+
+// ---- Stage 3: a test pattern
+struct Color {
+    r: uint<8>,
+    g: uint<8>,
+    b: uint<8>,
+}
+
+fn full(on: bool) -> uint<8> {
+    if on { 255 } else { 0 }
+}
+
+fn color_bars(x: uint<10>) -> Color {
+    // From left to right, green is on for 4 bars, red alternates every 2 and blue every 1.
+    Color$(
+        r: full(x < 160 || (x >= 320 && x < 480)),
+        g: full(x < 320),
+        b: full(x < 80 || (x >= 160 && x < 240) || (x >= 320 && x < 400) || (x >= 480 && x < 560)),
+    )
+}
+
+// ---- Stage 4: a box that bounces around the screen
+
+/// Whether `at` is one of the `size` positions from `start`.
+fn within(at: uint<10>, start: uint<10>, size: uint<10>) -> bool {
+    at >= start && zext(at) < start + size
+}
+
+entity moving_box(clk: clock, rst: bool, frame: bool, x: uint<10>, y: uint<10>) -> bool {
+    decl box_x, box_y, left, up;
+    let next_x: uint<10> = if left { trunc(box_x - 4) } else { trunc(box_x + 4) };
+    let next_y: uint<10> = if up { trunc(box_y - 2) } else { trunc(box_y + 2) };
+    reg(clk) box_x: uint<10> reset(rst: 0) = if frame { next_x } else { box_x };
+    reg(clk) box_y: uint<10> reset(rst: 0) = if frame { next_y } else { box_y };
+    reg(clk) left: bool reset(rst: false) = if !frame { left } else if next_x == 0 { false } else if next_x == 608 { true } else { left };
+    reg(clk) up: bool reset(rst: false) = if !frame { up } else if next_y == 0 { false } else if next_y == 448 { true } else { up };
+    within(x, box_x, 32) && within(y, box_y, 32)
+}
+
+// ---- Stage 5: the first complete picture
+struct Video {
+    r: uint<8>,
+    g: uint<8>,
+    b: uint<8>,
+    hsync: bool,
+    vsync: bool,
+    visible: bool,
+}
+
+entity test_card(clk: clock, rst: bool) -> Video {
+    let t = inst video_timing(clk, rst);
+    let hit = inst moving_box(clk, rst, t.x == 0 && t.y == 480, t.x, t.y);
+    let c = if !t.visible {
+        Color$(r: 0, g: 0, b: 0)
+    } else if hit {
+        Color$(r: 0xff, g: 0x80, b: 0x00)
+    } else {
+        color_bars(t.x)
+    };
+    Video$(r: c.r, g: c.g, b: c.b, hsync: t.hsync, vsync: t.vsync, visible: t.visible)
+}
+
+// ---- Stage 6: TMDS, first step: 8 bits become 9 with few transitions
+fn bit8(value: uint<8>, index: uint<8>) -> uint<1> {
+    trunc(value >> index)
+}
+
+fn count_ones(v: uint<8>) -> uint<4> {
+    let low: uint<3> = (bit8(v, 0) + bit8(v, 1)) + (bit8(v, 2) + bit8(v, 3));
+    let high: uint<3> = (bit8(v, 4) + bit8(v, 5)) + (bit8(v, 6) + bit8(v, 7));
+    low + high
+}
+
+fn tmds_minimize(data: uint<8>) -> uint<9> {
+    let ones = count_ones(data);
+    let use_xnor = ones > 4 || (ones == 4 && bit8(data, 0) == 0);
+    // Every bit is the XOR of all data bits up to it...
+    let a = data ^ (data << 1);
+    let b = a ^ (a << 2);
+    let xored = b ^ (b << 4);
+    // ...and with XNOR, every second one is inverted as well.
+    let one: uint<1> = 1;
+    let zero: uint<1> = 0;
+    if use_xnor { zero.concat(xored ^ 0b10101010) } else { one.concat(xored) }
+}
+
+// ---- Stages 7 and 8: TMDS, complete
+entity tmds_encoder(clk: clock, rst: bool, visible: bool, control: uint<2>, data: uint<8>) -> uint<10> {
+    let q = tmds_minimize(data);
+    let q_low: uint<8> = trunc(q);
+    let plain = q >= 256;
+    let ones: int<6> = zext(count_ones(q_low)).as_int();
+    let excess: int<6> = trunc((ones << 1) - 8); // 1s minus 0s in the lower 8 bits
+
+    decl balance; // 1s minus 0s sent so far
+    let invert = if balance == 0 || excess == 0 { !plain } else { (balance > 0) == (excess > 0) };
+    let low_balance: int<6> = if invert { trunc(-excess) } else { excess };
+    let top_balance: int<6> = if invert { if plain { 2 } else { 0 } } else { if plain { 0 } else { -2 } };
+    let word_balance: int<6> = trunc(low_balance + top_balance);
+
+    let flag: uint<2> = if invert { if plain { 0b11 } else { 0b10 } } else { if plain { 0b01 } else { 0b00 } };
+    let pixel = flag.concat(if invert { q_low ^ 0xff } else { q_low });
+    let code: uint<10> = match control {
+        0b00 => 0b1101010100,
+        0b01 => 0b0010101011,
+        0b10 => 0b0101010100,
+        0b11 => 0b1010101011,
+    };
+    reg(clk) balance: int<6> reset(rst: 0) = if visible { trunc(balance + word_balance) } else { 0 };
+    reg(clk) word: uint<10> reset(rst: 0b1101010100) = if visible { pixel } else { code };
+    word
+}
+
+// ---- Stage 9: ten bits, one per clock cycle, lowest first
+entity serializer(clk: clock, rst: bool, word: uint<10>) -> bool {
+    reg(clk) count: uint<4> reset(rst: 0) = if count == 9 { 0 } else { trunc(count + 1) };
+    reg(clk) shift: uint<10> reset(rst: 0) = if count == 0 { word } else { shift >> 1 };
+    (shift & 1) == 1
+}
+
+// ---- Stage 10: the whole link
+struct Link {
+    tmds: uint<3>,
+    tmds_clk: bool,
+}
+
+fn as_bit(b: bool) -> uint<1> {
+    if b { 1 } else { 0 }
+}
+
+entity hdmi_tx(
+    clk_pixel: clock,
+    clk_bit: clock,
+    rst: bool,
+    r: uint<8>,
+    g: uint<8>,
+    b: uint<8>,
+    hsync: bool,
+    vsync: bool,
+    visible: bool,
+) -> Link {
+    let blue = inst tmds_encoder(clk_pixel, rst, visible, as_bit(vsync).concat(as_bit(hsync)), b);
+    let green = inst tmds_encoder(clk_pixel, rst, visible, 0, g);
+    let red = inst tmds_encoder(clk_pixel, rst, visible, 0, r);
+    let bit0 = inst serializer(clk_bit, rst, blue);
+    let bit1 = inst serializer(clk_bit, rst, green);
+    let bit2 = inst serializer(clk_bit, rst, red);
+    let clock_bit = inst serializer(clk_bit, rst, 0b0000011111);
+    Link$(tmds: as_bit(bit2).concat(as_bit(bit1)).concat(as_bit(bit0)), tmds_clk: clock_bit)
+}
+
+// ---- Stage 11: 80x60 characters
+struct TextOutput {
+    char_addr: uint<13>,
+    font_addr: uint<11>,
+    pixel: bool,
+}
+
+/// One pixel of a row of the font. Column 0 is on the left, in the highest bit.
+fn font_pixel(font_row: uint<8>, column: uint<3>) -> bool {
+    ((font_row << zext(column)) & 0x80) != 0
+}
+
+fn text_layer(x: uint<10>, y: uint<10>, char_code: uint<8>, font_row: uint<8>) -> TextOutput {
+    let row: uint<13> = zext(y >> 3);
+    let column: uint<13> = zext(x >> 3);
+    TextOutput$(
+        char_addr: trunc((row << 6) + (row << 4) + zext(column)),
+        font_addr: char_code.concat(low::<10, 3>(y)),
+        pixel: font_pixel(font_row, trunc(x)),
+    )
+}
+
+// ---- Stage 12: a scrolling background
+struct TileOutput {
+    map_addr: uint<11>,
+    tile_addr: uint<12>,
+    color: uint<4>,
+}
+
+/// One pixel of a row of 16. Column 0 is on the left, in the highest bits.
+fn row_pixel(row: uint<64>, column: uint<4>) -> uint<4> {
+    let position: uint<64> = zext(column);
+    trunc((row << (position << 2)) >> 60)
+}
+
+fn tile_layer(x: uint<10>, y: uint<10>, scroll_x: uint<10>, scroll_y: uint<9>, tile: uint<8>, tile_row: uint<64>) -> TileOutput {
+    let map_x: uint<10> = trunc(x + scroll_x);
+    let map_y: uint<9> = trunc(y + zext(scroll_y));
+    TileOutput$(
+        map_addr: low::<9, 5>(map_y >> 4).concat(low::<10, 6>(map_x >> 4)),
+        tile_addr: tile.concat(low::<9, 4>(map_y)),
+        color: row_pixel(tile_row, trunc(map_x)),
+    )
+}
+
+// ---- Stage 13: sprites
+struct Sprite {
+    x: uint<10>,
+    y: uint<10>,
+    image: uint<6>,
+    flip: bool,
+    enabled: bool,
+}
+
+struct SpriteOutput {
+    sprite_addr: uint<10>,
+    opaque: bool,
+    color: uint<4>,
+}
+
+fn unpack(sprites: uint<128>, index: uint<2>) -> Sprite {
+    let offset: uint<128> = zext(index);
+    let word: uint<32> = trunc(sprites >> (offset << 5));
+    Sprite$(
+        x: trunc(word),
+        y: trunc(word >> 10),
+        image: trunc(word >> 20),
+        flip: (word >> 26) & 1 == 1,
+        enabled: (word >> 27) & 1 == 1,
+    )
+}
+
+/// The color of one sprite at x, or 0 if it's transparent there.
+entity sprite_unit(clk: clock, s: Sprite, x: uint<10>, load: bool, loaded: uint<64>) -> uint<4> {
+    reg(clk) row: uint<64> = if load { loaded } else { row };
+    let dx: uint<10> = trunc(x - s.x);
+    let column: uint<4> = trunc(dx);
+    if dx < 16 { row_pixel(row, if s.flip { ~column } else { column }) } else { 0 }
+}
+
+entity sprite_layer(clk: clock, x: uint<10>, y: uint<10>, sprites: uint<128>, sprite_row: uint<64>) -> SpriteOutput {
+    // At x = 640 to 643, load one row per sprite for the next line.
+    let index: uint<2> = trunc(x);
+    let loading = unpack(sprites, index);
+    let next_line: uint<10> = if y == 524 { 0 } else { trunc(y + 1) };
+    let line: uint<10> = trunc(next_line - loading.y);
+    let row = if loading.enabled && line < 16 { sprite_row } else { 0 };
+    let load = x >= 640 && x < 644;
+
+    let c0 = inst sprite_unit(clk, unpack(sprites, 0), x, load && index == 0, row);
+    let c1 = inst sprite_unit(clk, unpack(sprites, 1), x, load && index == 1, row);
+    let c2 = inst sprite_unit(clk, unpack(sprites, 2), x, load && index == 2, row);
+    let c3 = inst sprite_unit(clk, unpack(sprites, 3), x, load && index == 3, row);
+    let color = if c0 != 0 { c0 } else if c1 != 0 { c1 } else if c2 != 0 { c2 } else { c3 };
+    SpriteOutput$(
+        sprite_addr: loading.image.concat(low::<10, 4>(line)),
+        opaque: color != 0,
+        color: color,
+    )
+}
+
+// ---- Stage 14: Pong
+struct PongOutput {
+    font_addr: uint<11>,
+    pixel: bool,
+}
+
+fn move_paddle(at: uint<10>, buttons: uint<4>) -> uint<10> {
+    match buttons & 0b11 {
+        0b01 => if at == 0 { at } else { trunc(at - 4) },
+        0b10 => if at == 416 { at } else { trunc(at + 4) },
+        _ => at,
+    }
+}
+
+fn touches(ball: uint<10>, paddle: uint<10>) -> bool {
+    ball + 8 > zext(paddle) && zext(ball) < paddle + 64
+}
+
+fn count_point(score: uint<4>) -> uint<4> {
+    if score == 9 { 0 } else { trunc(score + 1) }
+}
+
+entity pong(clk: clock, rst: bool, frame: bool, buttons: uint<4>, x: uint<10>, y: uint<10>, font_row: uint<8>) -> PongOutput {
+    decl left_y, right_y, ball_x, ball_y, to_left, up;
+    let next_left = move_paddle(left_y, buttons);
+    let next_right = move_paddle(right_y, buttons >> 2);
+    let next_x: uint<10> = if to_left { trunc(ball_x - 4) } else { trunc(ball_x + 4) };
+    let next_y: uint<10> = if up { trunc(ball_y - 4) } else { trunc(ball_y + 4) };
+    let point = next_x == 0 || next_x == 632;
+
+    reg(clk) left_y: uint<10> reset(rst: 208) = if frame { next_left } else { left_y };
+    reg(clk) right_y: uint<10> reset(rst: 208) = if frame { next_right } else { right_y };
+    reg(clk) ball_x: uint<10> reset(rst: 316) = if !frame { ball_x } else if point { 316 } else { next_x };
+    reg(clk) ball_y: uint<10> reset(rst: 236) = if !frame { ball_y } else if point { 236 } else { next_y };
+    let turn = point || (next_x == 40 && to_left && touches(next_y, next_left)) || (next_x == 592 && !to_left && touches(next_y, next_right));
+    reg(clk) to_left: bool reset(rst: false) = if frame && turn { !to_left } else { to_left };
+    reg(clk) up: bool reset(rst: false) = if !frame { up } else if next_y == 0 { false } else if next_y == 472 { true } else { up };
+    reg(clk) left_score: uint<4> reset(rst: 0) = if frame && next_x == 632 { count_point(left_score) } else { left_score };
+    reg(clk) right_score: uint<4> reset(rst: 0) = if frame && next_x == 0 { count_point(right_score) } else { right_score };
+
+    // The digits are characters from the font, 4 times larger.
+    let left_digit = within(y, 16, 32) && within(x, 256, 32);
+    let right_digit = within(y, 16, 32) && within(x, 352, 32);
+    let digit = if right_digit { right_score } else { left_score };
+    let digit_line: uint<3> = trunc(low::<11, 10>(y - 16) >> 2);
+    let three: uint<4> = 3;
+
+    let left_paddle = within(x, 32, 8) && within(y, left_y, 64);
+    let right_paddle = within(x, 600, 8) && within(y, right_y, 64);
+    let ball = within(x, ball_x, 8) && within(y, ball_y, 8);
+    let net = within(x, 318, 4) && (y & 16) == 0;
+    let score = (left_digit || right_digit) && font_pixel(font_row, trunc(x >> 2));
+    PongOutput$(
+        font_addr: three.concat(digit).concat(digit_line),
+        pixel: left_paddle || right_paddle || ball || net || score,
+    )
+}
+
+struct CardOutput {
+    font_addr: uint<11>,
+    tmds: uint<3>,
+    tmds_clk: bool,
+}
+
+entity graphics_card(clk_pixel: clock, clk_bit: clock, rst: bool, buttons: uint<4>, font_row: uint<8>) -> CardOutput {
+    let t = inst video_timing(clk_pixel, rst);
+    let game = inst pong(clk_pixel, rst, t.x == 0 && t.y == 480, buttons, t.x, t.y, font_row);
+    let shade = full(t.visible && game.pixel);
+    let link = inst hdmi_tx(clk_pixel, clk_bit, rst, shade, shade, shade, t.hsync, t.vsync, t.visible);
+    CardOutput$(font_addr: game.font_addr, tmds: link.tmds, tmds_clk: link.tmds_clk)
+}

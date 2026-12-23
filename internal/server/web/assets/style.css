@@ -317,6 +317,12 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.25; }
 .wave-title { font: 600 12px var(--sans); color: var(--muted); padding: 8px 12px 0; }
 .wave-scroll { overflow-x: auto; padding: 4px 8px 8px; }
 .wave svg { display: block; font-family: var(--mono); }
+
+/* ---------- pictures (hardware courses) ---------- */
+.pictures { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 12px 12px; }
+.pictures figure { margin: 0; flex: 0 1 400px; min-width: 0; }
+.pictures img { display: block; width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--border-2); border-radius: 4px; }
+.pictures figcaption { font: 12px var(--sans); color: var(--muted); padding-top: 5px; }
 .wv-grid { stroke: #1d2232; stroke-width: 1; }
 .wv-axis { fill: var(--faint); font-size: 10px; }
 .wv-name { fill: #c9cee0; font-size: 12px; }
