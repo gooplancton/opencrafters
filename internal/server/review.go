@@ -162,6 +162,17 @@ func (s *Server) handleReviewContext(w http.ResponseWriter, r *http.Request) {
 	if head, err := gitrepo.Head(t.bare); err == nil && head != t.commit {
 		latest = fmt.Sprintf("\nThe person has pushed newer code since. Before you report something, check that it still applies with `opencrafters review code --latest %d <path>`, and leave it out if it was already fixed.\n", t.stage.Number)
 	}
+	// The names of later stages let the reviewer recognise code that works ahead.
+	var later strings.Builder
+	for _, st := range t.course.Stages {
+		if st.Number > t.stage.Number {
+			fmt.Fprintf(&later, "- %s\n", st.Name)
+		}
+	}
+	laterSection := ""
+	if later.Len() > 0 {
+		laterSection = "## Later stages\n\nThis list is only for you, to recognise code that works ahead. Don't mention these stages in the review.\n\n" + later.String() + "\n"
+	}
 	description, err := t.course.DescriptionMarkdown(t.stage, t.repo.Language)
 	if err != nil {
 		description = t.stage.MarketingMD
@@ -176,6 +187,7 @@ func (s *Server) handleReviewContext(w http.ResponseWriter, r *http.Request) {
 		"{{commit}}", t.commit,
 		"{{changes}}", strings.TrimRight(changes.String(), "\n"),
 		"{{latest}}", latest,
+		"{{later}}", laterSection,
 		"{{description}}", strings.TrimSpace(description),
 	).WriteString(w, reviewGuide)
 }
