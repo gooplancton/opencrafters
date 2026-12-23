@@ -28,7 +28,8 @@ html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.
 a { color: var(--accent-2); text-decoration: none; }
 a:hover { text-decoration: underline; }
 button { font: inherit; }
-code, pre, kbd { font-family: var(--mono); }
+/* No ligatures: code has to look exactly like what you type. */
+code, pre, kbd, .review-code { font-family: var(--mono); font-variant-ligatures: none; }
 
 /* ---------- top bar ---------- */
 .topbar {
@@ -222,6 +223,7 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.25; }
 .prose ul, .prose ol { padding-left: 22px; margin: 0 0 14px; }
 .prose li { margin: 4px 0; }
 .prose code { background: var(--panel-2); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; font-size: 13.5px; color: #e9d5ff; }
+.prose :not(pre) > code { white-space: pre-wrap; }
 .prose pre { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; overflow-x: auto; margin: 0 0 16px; }
 .prose pre code { background: none; border: 0; padding: 0; color: var(--text); font-size: 13.5px; }
 .prose table { border-collapse: collapse; margin: 0 0 16px; font-size: 14px; }

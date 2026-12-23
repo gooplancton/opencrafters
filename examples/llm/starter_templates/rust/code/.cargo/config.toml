@@ -1,0 +1,3 @@
+# Use everything your processor can do, such as wider SIMD instructions.
+[build]
+rustflags = ["-C", "target-cpu=native"]

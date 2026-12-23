@@ -1,0 +1,279 @@
+slug: "llm"
+name: "Build your own LLM"
+short_name: "LLM"
+release_status: "beta"
+
+description_md: |-
+  A large language model is a file full of numbers and a few hundred lines of code. In this
+  challenge you'll write that code from scratch, and chat with a real model: nanochat, Andrej
+  Karpathy's small ChatGPT clone.
+
+  Along the way you'll learn about tokenizers, attention, KV caches, sampling and tool use.
+  Extensions cover speculative decoding, quantization and GPU programming in CUDA.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about tokenizers, attention, KV caches and GPU kernels
+
+completion_percentage: 20
+
+languages:
+  - slug: "python"
+  - slug: "rust"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Training"
+  sample_extension_idea_description: "An LLM that learns: gradients, an optimizer and a small text to train on"
+
+extensions:
+  - slug: "speculative"
+    name: "Speculative decoding"
+    description_markdown: |
+      In this challenge extension you'll let a small model guess what the big one is going to say.
+      The big model then checks several guesses at once, which is faster than writing them itself.
+
+      Along the way you'll learn why reading is cheaper than writing for an LLM, and how to accept
+      random guesses without changing the odds of any text.
+
+  - slug: "quantization"
+    name: "Quantization"
+    description_markdown: |
+      In this challenge extension you'll store every weight in a single byte. The real model
+      shrinks from 2.2 GB in memory to 0.6 GB.
+
+      Along the way you'll learn about scales and rounding, computing with small integers, and
+      how to measure whether a model got worse.
+
+  - slug: "gpu"
+    name: "GPU kernels in CUDA"
+    description_markdown: |
+      In this challenge extension you'll run the model on a GPU, with kernels you write yourself in
+      CUDA C++. You don't need to know CUDA, and you don't need an NVIDIA GPU: without one, the
+      same code runs on your CPU.
+
+      Along the way you'll learn about threads, blocks, shared memory, barriers and reductions.
+
+  - slug: "attention"
+    name: "Fast attention"
+    description_markdown: |
+      In this challenge extension you'll compute attention without ever storing the attention
+      weights, which is the idea behind FlashAttention. It continues the GPU extension.
+
+      Along the way you'll learn how to compute a softmax in one pass, and how to cut a
+      computation into tiles that fit into fast memory.
+
+stages:
+  # --- Reading the model ---
+  - slug: "tn1"
+    name: "List the tensors"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll open a model file and list the matrices inside.
+
+  - slug: "wt2"
+    name: "Read the weights"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll read the numbers of a model, including a 16-bit format made for neural networks.
+
+  # --- The tokenizer ---
+  - slug: "dc3"
+    name: "From tokens to text"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll turn token ids, the only thing a model understands, back into text.
+
+  - slug: "mg4"
+    name: "Merge bytes into tokens"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll turn a word into tokens with byte pair encoding.
+
+  - slug: "sp5"
+    name: "Split the text"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll split text into chunks, and complete the tokenizer.
+
+  - slug: "tr6"
+    name: "Train a tokenizer"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll find out where the tokens come from, by learning new ones from a text.
+
+  # --- The transformer ---
+  - slug: "em7"
+    name: "Embeddings"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll turn every token into a list of numbers that describes it.
+
+  - slug: "rp8"
+    name: "Rotary positions"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll tell the model where each token is, by rotating its numbers.
+
+  - slug: "at9"
+    name: "Attention weights"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll compute how much every token looks at the tokens before it.
+
+  - slug: "mh1"
+    name: "Attention output"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll use the attention weights to move information between tokens.
+
+  - slug: "ml2"
+    name: "The MLP"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll build the part of the model where each token is processed on its own.
+
+  - slug: "bk3"
+    name: "Stack the layers"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll put attention and MLP together, and stack them into a transformer.
+
+  - slug: "lg4"
+    name: "Predict the next token"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll turn the output of the transformer into a probability for every token.
+
+  # --- Generating text ---
+  - slug: "gn5"
+    name: "Generate text"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll let the model write, one token at a time.
+
+  - slug: "sm6"
+    name: "Sampling"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll choose tokens at random, with a temperature that controls how creative the model is.
+
+  - slug: "kv7"
+    name: "The KV cache"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll stop recomputing what the model already knows, and make long texts much faster.
+
+  # --- A chatbot ---
+  - slug: "ch8"
+    name: "Chat"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll turn a program that continues text into one that answers.
+
+  - slug: "tl9"
+    name: "A calculator for the model"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll run the calculations a model asks for, and give it the result.
+
+  - slug: "nc0"
+    name: "Meet nanochat"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll run the real thing: a model with 561 million weights that answers your questions.
+
+  # --- Speculative decoding ---
+  - slug: "ck1"
+    name: "Check several guesses"
+    difficulty: medium
+    primary_extension_slug: "speculative"
+    marketing_md: |-
+      In this stage, you'll check a whole list of guessed tokens in one pass.
+
+  - slug: "sd2"
+    name: "Guess with a small model"
+    difficulty: hard
+    primary_extension_slug: "speculative"
+    marketing_md: |-
+      In this stage, you'll let a small model write, while the big one only corrects it.
+
+  - slug: "ss3"
+    name: "Speculative sampling"
+    difficulty: hard
+    primary_extension_slug: "speculative"
+    marketing_md: |-
+      In this stage, you'll accept and reject random guesses so that nobody can tell they were guessed.
+
+  # --- Quantization ---
+  - slug: "qz1"
+    name: "Weights in one byte"
+    difficulty: medium
+    primary_extension_slug: "quantization"
+    marketing_md: |-
+      In this stage, you'll squeeze every weight of a model into 8 bits.
+
+  - slug: "qr2"
+    name: "Run the small model"
+    difficulty: medium
+    primary_extension_slug: "quantization"
+    marketing_md: |-
+      In this stage, you'll run the quantized model without unpacking it.
+
+  - slug: "ls3"
+    name: "Measure the damage"
+    difficulty: easy
+    primary_extension_slug: "quantization"
+    marketing_md: |-
+      In this stage, you'll measure how well a model predicts a text, before and after quantization.
+
+  # --- GPU kernels in CUDA ---
+  - slug: "gp1"
+    name: "Your first kernel"
+    difficulty: easy
+    primary_extension_slug: "gpu"
+    marketing_md: |-
+      In this stage, you'll write a function that thousands of threads run at the same time.
+
+  - slug: "gp2"
+    name: "Multiply matrices"
+    difficulty: medium
+    primary_extension_slug: "gpu"
+    marketing_md: |-
+      In this stage, you'll write the kernel that language models spend most of their time in.
+
+  - slug: "gp3"
+    name: "Tiles and shared memory"
+    difficulty: hard
+    primary_extension_slug: "gpu"
+    marketing_md: |-
+      In this stage, you'll make the threads of a block share their data instead of all reading the same numbers.
+
+  - slug: "gp4"
+    name: "A softmax kernel"
+    difficulty: hard
+    primary_extension_slug: "gpu"
+    marketing_md: |-
+      In this stage, you'll let threads that each know one part of a row agree on its maximum and its sum.
+
+  - slug: "gp5"
+    name: "The model on the GPU"
+    difficulty: hard
+    primary_extension_slug: "gpu"
+    marketing_md: |-
+      In this stage, you'll generate text with your own kernels.
+
+  # --- Fast attention ---
+  - slug: "op1"
+    name: "Softmax in one pass"
+    difficulty: hard
+    primary_extension_slug: "attention"
+    marketing_md: |-
+      In this stage, you'll compute a softmax-weighted sum while you look at every score only once.
+
+  - slug: "fa2"
+    name: "Attention in tiles"
+    difficulty: hard
+    primary_extension_slug: "attention"
+    marketing_md: |-
+      In this stage, you'll compute attention for hundreds of tokens in a few kilobytes of fast memory.

@@ -1,0 +1,22 @@
+[
+  {
+    "max_tokens": 40,
+    "user": [
+      "What is the capital of Italy?",
+      "How many people live there?"
+    ],
+    "assistant": [
+      "The capital of Italy is Rome.",
+      "Rome has a population of around 11 million people."
+    ]
+  },
+  {
+    "max_tokens": 60,
+    "user": [
+      "A train travels 60 miles per hour for 2.5 hours. How far does it go?"
+    ],
+    "assistant": [
+      "The train travels 60 miles per hour for 2.5 hours, so it travels 60 * 2.5 = <|python_start|>60*2.5<|python_end|><|output_start|>150<|output_end|>150 miles.\nIt travels 150 miles for 2.5 hours, so it travels 15"
+    ]
+  }
+]
