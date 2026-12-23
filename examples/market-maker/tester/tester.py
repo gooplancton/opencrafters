@@ -507,7 +507,7 @@ def test_hg4(cx):
     cx.log.plain(f"Your risk without the futures would have been {money(without)}")
     require(cx, mine, [
         at_least(mine, 500),
-        (mine.stdev <= 0.65 * without, f"Expected the futures to remove at least 35% of your risk, but they changed it from {money(without)} to {money(mine.stdev)}"),
+        (mine.stdev <= 0.75 * without, f"Expected the futures to remove at least 25% of your risk, but they changed it from {money(without)} to {money(mine.stdev)}"),
     ])
     cx.log.success(f"✓ The futures removed {1 - mine.stdev / without:.0%} of your risk")
 

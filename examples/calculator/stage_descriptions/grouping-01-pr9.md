@@ -24,5 +24,5 @@ $ printf '(10 - 4) / (1 + 2)\n' | ./your_program.sh
 
 ### Notes
 
-- You'll need a tokenizer that splits `(2` into `(` and `2`.
+- You'll need a tokenizer that splits `(2` into `(` and `2`. The tests of earlier stages still run: a sign or an exponent can be part of a number, as in `-5 + 3` and `1.23e-4`. Operators still have spaces around them.
 - With a recursive descent parser, a parenthesized expression is just another kind of operand: when you see `(`, parse a full expression and expect a `)`.

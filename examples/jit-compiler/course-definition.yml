@@ -83,11 +83,19 @@ stages:
     marketing_md: |-
       In this stage, you'll write machine code into memory, make it executable, and call it.
 
-  - slug: "jc7"
+  - slug: "sa7"
     name: "Compile arithmetic"
     difficulty: hard
     marketing_md: |-
-      In this stage, you'll generate machine code for every arithmetic instruction.
+      In this stage, you'll keep values on the stack, and generate machine code that adds,
+      multiplies and combines them.
+
+  - slug: "jc7"
+    name: "Compile division and comparisons"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll compile division, shifts and comparisons, and avoid a division that
+      crashes the CPU.
 
   - slug: "jb8"
     name: "Compile jumps"
@@ -101,12 +109,17 @@ stages:
     marketing_md: |-
       In this stage, you'll make compiled functions call each other.
 
+  - slug: "lm9"
+    name: "Compile memory accesses"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll give your generated code access to the program's memory.
+
   - slug: "hp1"
     name: "Call back into Rust"
-    difficulty: hard
+    difficulty: medium
     marketing_md: |-
-      In this stage, you'll compile memory accesses, and call a Rust function from machine code to
-      print.
+      In this stage, you'll call a Rust function from machine code to print.
 
   - slug: "tp2"
     name: "Compile traps"

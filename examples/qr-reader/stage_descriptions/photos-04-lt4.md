@@ -5,8 +5,8 @@ In this last stage, you'll deal with bad light. After this, your reader can hand
 When one side of the photo is in the shade, white paper in the dark part can be darker than black ink in the bright part. No single threshold works for the entire image:
 
 ```
-bright side:   paper 230   ink 40
-dark side:     paper  60   ink 10
+bright side:   paper 235   ink 100
+dark side:     paper  65   ink  28
 ```
 
 What still holds is that ink is darker than the paper **around it**. So give every part of the image its own threshold (**adaptive thresholding**). For example:
@@ -14,7 +14,7 @@ What still holds is that ink is darker than the paper **around it**. So give eve
 - Divide the image into tiles, and find the darkest and brightest pixel in and around each of them. The threshold is halfway between them.
 - Or compare every pixel with the average of the pixels around it. A **summed-area table** makes that fast: each entry holds the sum of all pixels above and to the left of it, so you can get the sum of any rectangle from the entries at its 4 corners.
 
-The area you look at must be larger than the dark center of a finder pattern (3x3 modules). Otherwise the center is compared with only itself, and it disappears.
+The area you look at must be larger than the dark center of a finder pattern (3x3 modules). Otherwise the center is compared with only itself, and it disappears. But if the area is too large, the light changes too much within it, and you're back to the original problem.
 
 ### Noise
 
@@ -22,7 +22,7 @@ Pixels have random errors, too. Averaging every pixel with its 8 neighbors remov
 
 ### Tests
 
-The tester will run the `decode` command on symbols of versions 1 to 6 at any angle. The light falls off in a random direction, to 25% to 32% of the brightest value in the opposite corner. Some images also have noise, a slight blur and some perspective:
+The tester will run the `decode` command on symbols of versions 1 to 6 at any angle. One side of every symbol is in the shade: across the symbol, in a random direction, the light drops to 25% to 32% of what it is on the bright side. Some images also have noise, a slight blur and some perspective:
 
 ```bash
 $ ./your_program.sh decode photo.pgm

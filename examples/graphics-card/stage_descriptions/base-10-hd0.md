@@ -1,4 +1,4 @@
-In this stage, everything comes together: you'll build the whole HDMI connection, and plug in a monitor.
+In this stage, you'll build the whole HDMI connection from your encoder and serializer, and plug in a monitor.
 
 ### The wires
 
@@ -37,7 +37,7 @@ Write a module named `hdmi_tx` ("tx" is short for transmitter):
 
 ### Tests
 
-The tester sends a small picture through your module, and behaves like a real monitor. It looks for control codes to find out where the words start, checks that all channels are in step, decodes the words, and shows the picture that comes out.
+The tester sends a small picture of its own through your module, and behaves like a real monitor. It looks for control codes to find out where the words start, checks that all channels are in step, decodes the words, and shows the picture that comes out.
 
 The words may start at any bit, and the picture may arrive a few pixels late.
 
@@ -47,3 +47,5 @@ The words may start at any bit, and the picture may arrive a few pixels late.
 - `tmds_clk` is a pattern of ten bits that never changes. You already have a module that can send those.
 - HDMI monitors accept such a signal, even though it's really the older DVI format. HDMI adds sound and other data, hidden in the blanking.
 - The cable has more wires, for example to ask the monitor which formats it supports. 640x480 is the one that every monitor has to understand.
+
+Congratulations: you now have both halves of a graphics card! `test_card` makes a picture, and `hdmi_tx` sends one to a monitor. The tester checks them separately, but if you connect one to the other, your bars and the box can go through an HDMI cable.

@@ -19,7 +19,7 @@ loop {
 }
 ```
 
-This burns a full CPU core even when nothing happens. That's the price of latency, and why the next stages dedicate a core to it.
+This burns a full CPU core even when nothing happens. That's the price of latency, and why trading systems dedicate a core to it.
 
 ### Tests
 

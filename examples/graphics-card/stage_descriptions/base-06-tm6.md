@@ -8,9 +8,9 @@ So the first idea is: transform each byte so that it has **fewer changes**, call
 
 ### Describing the changes
 
-`01010101` has the most transitions possible. But look at it differently: each bit is the opposite of the one before. If you send "different, different, different...", that's always the same value!
+`01010101` has the most transitions possible. TMDS avoids that by giving the bits another meaning. A data bit no longer says what the *value* on the wire is, but whether the value *changes*. For example, a 1 can mean "change", and a 0 "stay the same". Then a byte with few ones has few transitions. For a byte with many ones, the opposite meaning is better.
 
-This is what TMDS does. The result `q` starts with the lowest data bit. Every further bit combines the **previous result bit** with the next data bit. There are two ways:
+So the result `q` starts with the lowest data bit. Every further bit combines the **previous result bit** with the next data bit. The two meanings are two ways to do that:
 
 ```
 XOR:    q[0] = data[0]        q[i] = q[i-1] XOR  data[i]      for i = 1 to 7

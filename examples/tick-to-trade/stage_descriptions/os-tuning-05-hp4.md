@@ -10,11 +10,13 @@ A **huge page** maps 2 MB with a single TLB entry: 512 times the reach.
 
 Linux can back memory with huge pages automatically (transparent huge pages, THP). Most systems set THP to `madvise` mode, where you opt in per mapping:
 
-1. Map a region aligned to 2 MB (for example `mmap` a bit more than you need and round the start up).
+1. Map a region that starts at a multiple of 2 MB, and whose size is a multiple of 2 MB too. A huge page can't cover less than that. `mmap` only guarantees a multiple of 4 KB, so map 2 MB more than you need and round the start up.
 2. Call `madvise(addr, len, MADV_HUGEPAGE)`.
 3. Touch it, so the kernel allocates the huge pages up front.
 
-Then put your hot state (reference prices, positions, open orders) in that region.
+Then put your hot state (reference prices, positions, open orders) in that region. In Rust, you can cast its address to a pointer to your state struct. New mappings are filled with zeros, so this only works for a struct in which all fields may be zero, such as integers and arrays of them. A `Vec` or a `HashMap` doesn't qualify, and would keep its data elsewhere anyway.
+
+The order matters if your program also calls `mlockall` with `MCL_FUTURE`: from then on, the kernel fills every new mapping with pages right away. `madvise` then comes too late, because the region already consists of 4 KB pages.
 
 The alternative, `MAP_HUGETLB`, uses a pool of huge pages reserved in advance by the administrator (`vm.nr_hugepages`): guaranteed, but it needs system configuration.
 

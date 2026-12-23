@@ -25,6 +25,8 @@ The tester runs each branch with several operand pairs, a program that computes 
 instruction #8 should be at pc 0x00000020, after `blt x1, x2, 0x20` at pc 0x00000018 (taken), but `retire_pc` is 0x0000001c
 ```
 
+The tester prints the address a branch goes to (here `0x20`), not its immediate. The `imm` in this instruction is the distance from `0x18` to `0x20`, which is 8.
+
 ### Notes
 
 - The ALU can do either the comparison or the addition, but you need both in the same cycle. So one of them needs a circuit of its own.

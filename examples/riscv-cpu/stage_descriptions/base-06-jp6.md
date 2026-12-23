@@ -25,5 +25,6 @@ The tester runs a program with calls, returns and computed jumps, and then a ran
 ### Notes
 
 - `jalr x1, 0(x1)` is valid. The target is computed from the **old** value of `x1`.
+- As with branches, the tester prints the address a `jal` goes to, not its offset.
 - `jalr` adds the immediate to `rs1`, not to `pc`.
 - Clearing the lowest bit matters: the tester jumps to an odd address, and expects `retire_pc` to be even.

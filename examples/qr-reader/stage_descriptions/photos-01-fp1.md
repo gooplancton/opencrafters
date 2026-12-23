@@ -23,6 +23,8 @@ The dark and light runs always have the proportions **1:1:3:1:1**, and that's tr
 3. Repeat the horizontal check at the center you found vertically, to get a more precise position.
 4. Several rows go through the same finder pattern. Combine matches that are close together.
 
+Sometimes more than three candidates are left. The data is almost random, so a few modules can have the same proportions by accident, both horizontally and vertically. Allowing for some error makes that more likely. Before you throw a candidate away, compare the evidence: how much of a real finder pattern do you see when you go through the image row by row, and how much of an accidental one?
+
 ### Which one is which
 
 The three centers form a right triangle with two equal sides. The top left finder pattern is at the right angle, opposite the longest side.

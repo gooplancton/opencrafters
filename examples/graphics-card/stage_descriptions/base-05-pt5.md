@@ -29,6 +29,21 @@ Write a module named `test_card`:
 
 All outputs must belong to the same position. After a reset, the picture starts at the top left corner.
 
+{{#language_is_systemverilog}}
+To use a module inside another one, create an **instance** of it, and connect each port to a signal:
+
+```systemverilog
+color_bars bars (.x(x), .r(bar_r), .g(bar_g), .b(bar_b));
+```
+{{/language_is_systemverilog}}
+{{#language_is_spade}}
+To use an `entity` inside another one, create an **instance** of it with `inst`. A `fn` is called without `inst`. Either way, you get its struct, and can use the fields:
+
+```spade
+let position = inst video_timing(clk, rst); // then position.x, position.y, ...
+```
+{{/language_is_spade}}
+
 ### Tests
 
 The tester records two complete pictures, and checks the sync signals and every pixel. The box must have moved in the second one.

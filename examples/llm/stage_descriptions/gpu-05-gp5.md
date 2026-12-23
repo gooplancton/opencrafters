@@ -2,7 +2,7 @@ In this stage, your model will run on the GPU.
 
 ### What goes to the GPU
 
-You'll move the multiplications with the weight matrices to the GPU. In nanochat, that's more than 99% of all the work. Everything else, such as the rotation and the softmax, stays in {{language_name}} for now.
+You'll move the multiplications with the weight matrices to the GPU. In nanochat, that's more than 99% of all the work. Everything else, such as the rotation and the softmax, stays in {{language_name}}, because it takes so little time in comparison.
 
 ### Copy the weights once
 

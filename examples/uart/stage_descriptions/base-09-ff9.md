@@ -6,6 +6,8 @@ Hardware blocks rarely produce and consume data at the same pace. A FIFO between
 
 ### Ports
 
+Name your circuit `fifo`:
+
 | Port        | Direction | Width | Meaning                                               |
 |-------------|-----------|-------|-------------------------------------------------------|
 | `clk`       | input     | 1     | clock                                                 |
@@ -26,7 +28,14 @@ Hardware blocks rarely produce and consume data at the same pace. A FIFO between
 A classic design is a 16-entry memory (an array of registers) with a read pointer and a write pointer that wrap around.
 
 {{#language_is_spade}}
-Return a struct with the fields `pop_data`, `empty`, `full`, `count`, in that order. The standard library has memories: `inst std::mem::clocked_memory(clk, [(write_enable, address, value)])` writes on the clock edge, and `inst std::mem::read_memory(memory, address)` reads combinationally, which is just what first-word fall-through needs.
+Return a struct with the fields `pop_data`, `empty`, `full`, `count`, in that order. The standard library has memories:
+
+```spade
+let memory: Memory<uint<8>, 16> = inst std::mem::clocked_memory(clk, [(write_enable, write_address, value)]);
+let entry = inst std::mem::read_memory(memory, read_address);
+```
+
+The memory is written on the clock edge, and read combinationally, which is just what first-word fall-through needs. Its type says that it holds 16 values of 8 bits. The compiler can't work out the 16 by itself, so don't leave the type out.
 {{/language_is_spade}}
 
 ### Tests

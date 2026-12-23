@@ -11,7 +11,7 @@ Every packet starts with a 16-byte header, followed by one or more messages back
 | 0      | 8    | `seq`       | packet sequence number (u64)                 |
 | 8      | 8    | `send_time` | when the exchange sent it, ns since the epoch (u64) |
 
-**Reference price** (`R`, 11 bytes): the fair value of an instrument, published by the exchange.
+**Reference price** (`R`, 11 bytes): the fair value of an instrument (something you can trade, such as a stock), published by the exchange.
 
 | Offset | Size | Field    |      |
 |--------|------|----------|------|
@@ -19,7 +19,7 @@ Every packet starts with a 16-byte header, followed by one or more messages back
 | 1      | 2    | `symbol` | u16  |
 | 3      | 8    | `price`  | i64, in ticks |
 
-**Quote** (`Q`, 27 bytes): the best bid and offer for an instrument.
+**Quote** (`Q`, 27 bytes): the best prices at which others are willing to trade an instrument. The **bid** is the highest price somebody will buy at, and the **ask** (or offer) is the lowest price somebody will sell at. `qty` is how much they want to trade.
 
 | Offset | Size | Field       |      |
 |--------|------|-------------|------|

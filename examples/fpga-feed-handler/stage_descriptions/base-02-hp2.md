@@ -2,12 +2,18 @@ In this stage, you'll extract the header fields that tell you whether a packet i
 
 ### The headers
 
-A UDP datagram on Ethernet starts with 42 bytes of headers. Real feeds use a fixed layout (no VLAN tags, no IP options), so every field is at a **fixed offset** from the start of the packet:
+A market data packet is wrapped three times, and each layer adds its own header:
+
+- **Ethernet** carries it between two devices on the same network.
+- **IPv4** carries it between two computers, even across several networks.
+- **UDP** delivers it to the right program on that computer, identified by a number called the **port**.
+
+Together, that's 42 bytes of headers before the actual data, the **payload**. Real feeds use a fixed layout (no VLAN tags, no IP options), so every field is at a **fixed offset** from the start of the packet:
 
 | Offset | Size | Field                | Notes                          |
 |--------|------|----------------------|--------------------------------|
-| 0      | 6    | destination MAC      |                                |
-| 6      | 6    | source MAC           |                                |
+| 0      | 6    | destination address  | a hardware ("MAC") address     |
+| 6      | 6    | source address       | also a MAC address             |
 | 12     | 2    | EtherType            | `0x0800` for IPv4              |
 | 14     | 9    | IPv4: version, length, ID, flags, TTL |              |
 | 23     | 1    | IPv4 protocol        | `17` for UDP                   |
@@ -22,6 +28,8 @@ Network headers are **big-endian**: the first byte of a 2-byte field is the high
 
 ### Ports
 
+Write a module named `header_parser`:
+
 | Port        | Direction | Width | Meaning                                    |
 |-------------|-----------|-------|--------------------------------------------|
 | `clk`, `rst`, `in_valid`, `in_data`, `in_last` | input | | as in stage 1 |
@@ -32,6 +40,8 @@ Network headers are **big-endian**: the first byte of a 2-byte field is the high
 | `udp_len`   | output    | 16    |                                            |
 
 Keep a counter of the byte's position in its packet (back to 0 after `in_last`), and capture each byte into its field at the right position. `hdr_valid` must be 1 in the cycle **after** the byte at offset 41 is received, and the fields must be correct then.
+
+Do this for every packet, whatever its type. In a packet that isn't UDP, the bytes at these offsets mean something else, but it's not this module's job to judge that.
 
 {{#language_is_systemverilog}}
 A `case` on the position works well: `12: ethertype[15:8] <= in_data;`.

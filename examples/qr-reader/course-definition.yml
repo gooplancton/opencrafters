@@ -115,11 +115,17 @@ stages:
     marketing_md: |-
       In this stage, you'll read versions 2 to 6, which have an extra pattern in the way.
 
+  - slug: "vi7"
+    name: "Version information"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll read the codewords of versions 7 to 10, which have more patterns to skip.
+
   - slug: "bl3"
     name: "Interleaved blocks"
     difficulty: hard
     marketing_md: |-
-      In this stage, you'll read symbols up to version 10, which shuffle several blocks of data together.
+      In this stage, you'll read the text of symbols up to version 10, which shuffle several blocks of data together.
 
   # --- Error correction ---
   - slug: "sy1"

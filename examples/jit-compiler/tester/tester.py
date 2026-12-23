@@ -174,13 +174,14 @@ class Ctx:
             shown = f"trap: {want.trap}" if want.trap else ", ".join(want.lines[-4:])
             self.log.success(f"✓ {title}: {shown if len(shown) < 60 else shown[:57] + '...'}")
 
-    def fuzz(self, mode, features, count=80, size=24, seconds=6.0, wrap=None):
-        """Random programs. A failing one is reduced before it's shown."""
+    def fuzz(self, mode, features, count=80, size=24, seconds=6.0, wrap=None, simple=False):
+        """Random programs. A failing one is reduced before it's shown. With `simple`,
+        they don't divide, shift or compare."""
         label = "straight-line programs" if not features else "programs"
         self.log.info(f"Running {count} random {label} with `{mode}`")
         start, done = time.monotonic(), 0
         for i in range(count):
-            source, args, want = refvm.random_program(self.rng, features, self.rng.randint(4, size))
+            source, args, want = refvm.random_program(self.rng, features, self.rng.randint(4, size), simple=simple)
             if wrap:
                 source = wrap(source)
                 want = refvm.evaluate(source, args, 50_000_000)
@@ -695,12 +696,33 @@ def test_xm6(cx):
     cx.check_runs_generated("jit", constant_program(cx.rng, 42), [], 1, "The constant comes from your generated code")
 
 
-def test_jc7(cx):
+def test_sa7(cx):
     rng = cx.rng
     cx.check("jit", *binary("add", rng.randint(1, 99), rng.randint(1, 99)), title="Adding main's arguments")
     cx.check("jit", *binary("sub", rng.randint(1, 99), rng.randint(100, 199)), title="Subtracting them")
+    cx.check("jit", "func main\n  mov r9, r3\n  ret r9\n", [1, 2, 3, 4], title="Copying the fourth argument")
+    cx.check("jit", "func main\n  add r9, r3, r15\n  ret r9\n", [1], title="Missing arguments and other registers are 0")
     for op, a, b, what in EDGE_CASES:
-        cx.check("jit", *binary(op, a, b), title=f"{op}: {what}")
+        if op in refvm.SIMPLE:
+            cx.check("jit", *binary(op, a, b), title=f"{op}: {what}")
+    # Instructions that read and write the same register.
+    for op in refvm.SIMPLE:
+        a, b = rng.randint(1, 1000), rng.choice([-1, 1]) * rng.randint(1, 1000)
+        for d, x, y in ((0, 0, 1), (1, 0, 1), (0, 0, 0), (0, 1, 1), (2, 1, 0)):
+            source = f"func main\n  {op} r{d}, r{x}, r{y}\n  const r3, 1000003\n  mul r0, r0, r3\n  add r0, r0, r1\n  mul r0, r0, r3\n  add r0, r0, r2\n  ret r0\n"
+            cx.check("jit", source, [a, b])
+    cx.log.success("✓ Every instruction works when its registers overlap")
+    cx.fuzz("jit", set(), count=100, size=50, simple=True)
+    chain = "".join(f"  {rng.choice(['add', 'sub', 'xor', 'mul'])} r{(i + 2) % 16}, r{(i + 1) % 16}, r{i % 16}\n" for i in range(60))
+    cx.check_runs_generated("jit", f"func main\n{chain}  ret r{61 % 16}\n", [rng.randint(2, 99), rng.randint(2, 99)], 60,
+                            "60 arithmetic instructions run in your generated code")
+
+
+def test_jc7(cx):
+    rng = cx.rng
+    for op, a, b, what in EDGE_CASES:
+        if op not in refvm.SIMPLE:
+            cx.check("jit", *binary(op, a, b), title=f"{op}: {what}")
     # Instructions that read and write the same register.
     for op in refvm.OPS:
         a, b = rng.randint(-1000, 1000), rng.choice([-1, 1]) * rng.randint(1, 70)
@@ -710,9 +732,6 @@ def test_jc7(cx):
             cx.check("jit", source, [values[0], values[1]])
     cx.log.success("✓ Every instruction works when its registers overlap")
     cx.fuzz("jit", set(), count=100, size=50)
-    chain = "".join(f"  {rng.choice(['add', 'sub', 'xor', 'mul'])} r{(i + 2) % 16}, r{(i + 1) % 16}, r{i % 16}\n" for i in range(60))
-    cx.check_runs_generated("jit", f"func main\n{chain}  ret r{61 % 16}\n", [rng.randint(2, 99), rng.randint(2, 99)], 60,
-                            "60 arithmetic instructions run in your generated code")
 
 
 HOT_LOOP = """
@@ -765,6 +784,76 @@ FILL = """
     """
 
 
+SWAP = """
+    memory 2
+    func main
+      const r2, 1
+      store r3, r0
+      store r2, r1
+      load r4, r3
+      load r5, r2
+      store r3, r5
+      store r2, r4
+      load r0, r3
+      ret r0
+    """
+
+SHARED_CELL = """
+    memory 4
+
+    func bump
+      load r1, r0
+      const r2, 5
+      add r1, r1, r2
+      store r0, r1
+      ret r1
+
+    func main
+      const r1, 3
+      call r2, bump, r1
+      call r2, bump, r1
+      load r3, r1
+      load r4, r0
+      add r3, r3, r4
+      ret r3
+    """
+
+COUNT_PRIMES = """
+    memory 1000
+
+    ; counts the primes below r0 with a sieve
+    func main
+      const r1, 1
+      const r2, 2
+    next:
+      lt r3, r2, r0
+      jz r3, done
+      load r3, r2
+      jnz r3, skip
+      add r6, r6, r1
+      mul r4, r2, r2
+    mark:
+      lt r5, r4, r0
+      jz r5, skip
+      store r4, r1
+      add r4, r4, r2
+      jmp mark
+    skip:
+      add r2, r2, r1
+      jmp next
+    done:
+      ret r6
+    """
+
+
+def test_lm9(cx):
+    cx.check("jit", SWAP, [cx.rng.randint(1, 99), cx.rng.randint(100, 199)], title="Swapping two cells")
+    cx.check("jit", SHARED_CELL, title="Functions share memory, which starts at 0")
+    cx.check("jit", COUNT_PRIMES, [cx.rng.randint(60, 1000)], title="Counting primes with a sieve")
+    cx.fuzz("jit", {"jumps", "calls", "memory"}, count=100, size=36)
+    cx.check_hot("jit", FILL, [10**13], "A loop over memory")
+
+
 def test_hp1(cx):
     memory_checks(cx, "jit")
     # A stack that's only aligned by luck breaks when the frame size changes.
@@ -778,7 +867,6 @@ def test_hp1(cx):
                              "It may work now, but the calling convention requires it, and other helpers will crash", cx.listing(source, [used]))
     cx.log.success("✓ Printing works from every kind of stack frame")
     cx.fuzz("jit", {"jumps", "calls", "memory", "print"}, count=100, size=36)
-    cx.check_hot("jit", FILL, [10**13], "A loop over memory")
 
 
 def test_tp2(cx):
@@ -1199,7 +1287,7 @@ def test_os7(cx):
 
 STAGES = {
     "rc1": test_rc1, "ar2": test_ar2, "br3": test_br3, "cl4": test_cl4, "mm5": test_mm5,
-    "xm6": test_xm6, "jc7": test_jc7, "jb8": test_jb8, "jf9": test_jf9, "hp1": test_hp1, "tp2": test_tp2,
+    "xm6": test_xm6, "sa7": test_sa7, "jc7": test_jc7, "jb8": test_jb8, "jf9": test_jf9, "lm9": test_lm9, "hp1": test_hp1, "tp2": test_tp2,
     "ra3": test_ra3, "cb4": test_cb4, "kf5": test_kf5, "hc6": test_hc6, "os7": test_os7,
 }
 

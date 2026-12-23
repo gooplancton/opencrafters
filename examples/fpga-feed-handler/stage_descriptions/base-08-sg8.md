@@ -2,7 +2,11 @@ In this stage, your hardware starts trading.
 
 ### The strategy
 
-It's the strategy from "Build your own tick-to-trade engine". Keep the latest reference price (`theo`) per symbol. When a quote arrives:
+The exchange's reference price is a good estimate of what a symbol is really worth, its **theoretical value**, or `theo` for short. If someone sells for clearly less, you buy from them. If someone pays clearly more, you sell to them. `min_edge` says how large the difference must be to be worth a trade.
+
+(It's the same strategy as in "Build your own tick-to-trade engine", but you don't need to know that course.)
+
+Keep the latest reference price of every symbol. When a quote arrives:
 
 - **Buy** if `ask_qty > 0` and `ask_price <= theo - min_edge`: buy `ask_qty` at `ask_price`.
 - Otherwise **sell** if `bid_qty > 0` and `bid_price >= theo + min_edge`: sell `bid_qty` at `bid_price`.
@@ -23,6 +27,8 @@ cycle 2   order_valid = 1
 Each stage does a little work per cycle, and a new message can enter while the previous one is still in flight. That's how hardware stays fast. Reference price messages write to the table in cycle 0.
 
 ### Ports
+
+Write a module named `signal_gen`:
 
 | Port | Direction | Width | Meaning |
 |------|-----------|-------|---------|

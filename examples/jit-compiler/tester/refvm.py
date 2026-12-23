@@ -43,6 +43,8 @@ OPS = {
     "lt": lambda a, b: int(a < b), "le": lambda a, b: int(a <= b),
 }
 ARITHMETIC = ["add", "sub", "mul", "and", "or", "xor", "shl", "shr"]
+# Operations that take one machine instruction, without special cases.
+SIMPLE = ["add", "sub", "mul", "and", "or", "xor"]
 COMPARISONS = ["eq", "ne", "lt", "le"]
 
 
@@ -154,8 +156,8 @@ class Generator:
     """Random programs that always finish. `features` is a subset of
     {"jumps", "calls", "memory", "print", "traps"}."""
 
-    def __init__(self, rng, features, size):
-        self.rng, self.features, self.size = rng, features, size
+    def __init__(self, rng, features, size, simple=False):
+        self.rng, self.features, self.size, self.only_simple = rng, features, size, simple
         self.memory = 16
 
     def program(self):
@@ -231,6 +233,8 @@ class Generator:
             self.emit(f"const {self.reg()}, {random_value(rng)}")
         elif kind < 0.22:
             self.emit(f"mov {self.reg()}, {self.reg()}")
+        elif self.only_simple:
+            self.emit(f"{rng.choice(SIMPLE)} {self.reg()}, {self.reg()}, {self.reg()}")
         elif kind < 0.32:
             divisor = f"r{self.temp}"
             if "traps" in self.features and rng.random() < 0.3:
@@ -273,10 +277,10 @@ class Generator:
         self.emit(f"jnz {counter}, {top}")
 
 
-def random_program(rng, features, size, max_steps=20_000):
+def random_program(rng, features, size, max_steps=20_000, simple=False):
     """Returns (source, args, expected result)."""
     while True:
-        source = Generator(rng, features, size).program()
+        source = Generator(rng, features, size, simple).program()
         args = [random_value(rng) for _ in range(rng.randint(0, 4))]
         try:
             return source, args, evaluate(source, args, max_steps)

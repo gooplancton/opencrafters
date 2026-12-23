@@ -58,4 +58,9 @@ The tester draws a random landscape three times: without scrolling, scrolled a l
 ### Notes
 
 - Which position **in the map** is the beam at? Once you have that, the rest is similar to the text screen.
+{{#language_is_systemverilog}}
 - All sizes are powers of two. What happens to a number with 10 bits when it gets larger than 1023?
+{{/language_is_systemverilog}}
+{{#language_is_spade}}
+- All sizes are powers of two. In Spade, the sum of two 10-bit numbers has 11 bits, so it can be larger than 1023. Which column of the map does such a sum stand for?
+{{/language_is_spade}}

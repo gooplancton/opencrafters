@@ -2,7 +2,9 @@ In this stage, you'll build a **tick generator**: a pulse every N clock cycles.
 
 ### Why?
 
-Your circuit's clock is fast (tens of MHz on an FPGA), but a serial port sends bits slowly: at 115200 baud, a bit lasts about 434 cycles of a 50 MHz clock. Circuits that do things at a slower rate don't use a slower clock. They use **enable pulses**: a signal that's high for one cycle every N cycles. The number of cycles per bit is called the **divisor**.
+Your circuit's clock is fast (tens of MHz on an FPGA, a chip whose circuit you can reprogram), but a serial port sends bits slowly: at 115200 baud (bits per second), a bit lasts about 434 cycles of a 50 MHz clock. Circuits that do things at a slower rate don't use a slower clock. They use **enable pulses**: a signal that's high for one cycle every N cycles. The number of cycles per bit is called the **divisor**.
+
+Name your circuit `tick_gen`:
 
 | Port      | Direction | Width | Meaning                                    |
 |-----------|-----------|-------|--------------------------------------------|
@@ -13,7 +15,7 @@ Your circuit's clock is fast (tens of MHz on an FPGA), but a serial port sends b
 
 ```
 divisor = 4
-clk   _‾_‾_‾_‾_‾_‾_‾_‾_‾_‾_‾_‾_‾_‾_‾_‾
+clk   __‾‾__‾‾__‾‾__‾‾__‾‾__‾‾__‾‾__‾‾
 cycle   0   1   2   3   4   5   6   7
 tick  ____________‾‾‾‾____________‾‾‾‾
 ```

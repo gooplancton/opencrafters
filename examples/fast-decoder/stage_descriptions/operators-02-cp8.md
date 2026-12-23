@@ -26,6 +26,15 @@ Copy uses one PMAP bit:
   - empty: the field is null
   - undefined: use the `value` attribute (the **initial value**), and store it in the dictionary. Without an initial value, an optional field is null.
 
+For example, these are the values of an optional `Symbol` field with `<copy/>` in four messages of one packet:
+
+| PMAP bit | In the stream | Value             | Dictionary entry afterwards |
+|----------|---------------|-------------------|-----------------------------|
+| 1        | `45 53 5a b5` | `ESZ5`            | assigned `ESZ5`             |
+| 0        |               | `ESZ5`            | assigned `ESZ5`             |
+| 1        | `80`          | null              | empty                       |
+| 0        |               | null              | empty                       |
+
 ### Tests
 
 The tester will run `decode` with templates using `copy` (as well as `constant` and `default`).

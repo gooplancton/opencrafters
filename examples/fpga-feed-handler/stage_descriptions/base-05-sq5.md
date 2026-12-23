@@ -27,7 +27,7 @@ reg(clk) seq: uint<64> = if ... { in_data.concat(upper) } else { seq };
 
 ### Ports
 
-The input is a payload stream (`in_valid`, `in_data`, `in_last`), like your filter's output.
+Write a module named `seq_tracker`. The input is a payload stream (`in_valid`, `in_data`, `in_last`), like your filter's output.
 
 | Port        | Direction | Width | Meaning                                                    |
 |-------------|-----------|-------|------------------------------------------------------------|

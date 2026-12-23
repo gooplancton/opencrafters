@@ -10,7 +10,11 @@ Ethernet --> udp_filter --> payload --+--> seq_tracker --> stale?
 
 Feeds are sent twice, on two networks (A and B), so that a packet lost on one arrives on the other. Your handler sees duplicates, and must act on each packet only once. Keep the highest sequence number accepted so far: when a packet's `seq` isn't higher, drop all of its messages. The sequence number arrives in the first 8 payload bytes, before any message, so you know in time.
 
+`gap` from your `seq_tracker` answers a different question. It's also 1 when packets are missing, and the packet after a gap is new, so its messages count.
+
 ### Ports
+
+Write a module named `feed_handler`:
 
 | Port | Direction | Width | Meaning |
 |------|-----------|-------|---------|

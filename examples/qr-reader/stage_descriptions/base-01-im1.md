@@ -19,7 +19,7 @@ P5
 ```
 
 - `P5` identifies the format.
-- Then come three decimal numbers: the **width**, the **height** and the value of the brightest pixel (always `255` in this challenge).
+- Then come three decimal numbers: the **width**, the **height** and the value that stands for white (always `255` in this challenge, even if no pixel in the image is that bright).
 - The parts of the header are separated by whitespace: spaces, newlines, or both.
 - Between them there can be comments, from a `#` to the end of the line.
 - After the last number there's **exactly one** whitespace character. The pixels start right after it.

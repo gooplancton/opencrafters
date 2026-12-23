@@ -23,6 +23,16 @@ P(high | buy)  =  ---------------------  =  0.6
                   0.5 * 0.6 + 0.5 * 0.4
 ```
 
+And if somebody sells instead? With a `high` value, only half of the others sell (0.4), and with a `low` value, all the informed ones do as well (0.6). So a sale makes `high` less likely:
+
+```
+                        0.5 * 0.4
+P(high | sell)  =  ---------------------  =  0.4
+                   0.5 * 0.4 + 0.5 * 0.6
+```
+
+The results 0.6 and 0.4 look just like the chances you started with. That's a coincidence: it only happens because both values were equally likely at first. After the first trade, they aren't anymore.
+
 ### Quotes without regret
 
 Your ask only matters if somebody buys. So the right ask is what the stock is worth **given that somebody just bought it**. In the same way, the right bid is its value given that somebody just sold:

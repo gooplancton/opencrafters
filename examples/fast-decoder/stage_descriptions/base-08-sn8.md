@@ -2,7 +2,7 @@ You've reached the market data! In this stage, you'll read the header of each **
 
 ### Feed packets
 
-Every UDP datagram in the captures from now on is a packet of a FAST market data feed. Like most real feeds (CME's MDP 3.0 FAST feeds used the same layout), each packet starts with a small preamble before the FAST-encoded messages:
+Every UDP datagram in the captures from now on is a packet of a FAST market data feed. Like in many real feeds, each packet starts with a small preamble before the FAST-encoded messages:
 
 | Offset | Size | Field           | Meaning                              |
 |--------|------|-----------------|--------------------------------------|

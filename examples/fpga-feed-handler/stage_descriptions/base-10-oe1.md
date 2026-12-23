@@ -19,6 +19,8 @@ On `order_valid`, load the whole message into one wide register with byte 0 in t
 
 ### Ports
 
+Write a module named `order_encoder`:
+
 | Port | Direction | Width | Meaning |
 |------|-----------|-------|---------|
 | `clk`, `rst` | input | 1 | |

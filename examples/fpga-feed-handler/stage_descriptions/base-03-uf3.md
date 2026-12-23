@@ -12,6 +12,8 @@ Drop everything else, including the headers of the packets you keep.
 
 ### Ports
 
+Write a module named `udp_filter`:
+
 | Port        | Direction | Width | Meaning                                   |
 |-------------|-----------|-------|-------------------------------------------|
 | `clk`, `rst`, `in_valid`, `in_data`, `in_last` | input | | the Ethernet stream |
@@ -25,3 +27,8 @@ Reuse your `header_parser`: instantiate it inside `udp_filter`.
 ### Tests
 
 The tester checks the payloads that come out, in order. The timing of the output doesn't matter in this stage.
+
+### Notes
+
+- `hdr_valid` is 1 in the cycle after byte 41, and byte 42 can arrive in that very cycle. A register that you set when you see `hdr_valid` would be too late for it.
+- `header_parser` doesn't tell you the position of the current byte, so `udp_filter` has to keep track of it too.

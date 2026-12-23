@@ -49,8 +49,8 @@ extensions:
     name: "GPU kernels in CUDA"
     description_markdown: |
       In this challenge extension you'll run the model on a GPU, with kernels you write yourself in
-      CUDA C++. You don't need to know CUDA, and you don't need an NVIDIA GPU: without one, the
-      same code runs on your CPU.
+      CUDA C++. You don't need to know CUDA or C++, and you don't need an NVIDIA GPU: without
+      one, the same code runs on your CPU.
 
       Along the way you'll learn about threads, blocks, shared memory, barriers and reductions.
 
@@ -108,6 +108,12 @@ stages:
     difficulty: easy
     marketing_md: |-
       In this stage, you'll turn every token into a list of numbers that describes it.
+
+  - slug: "qh8"
+    name: "Queries and heads"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll let every token describe what it's looking for in the rest of the text.
 
   - slug: "rp8"
     name: "Rotary positions"

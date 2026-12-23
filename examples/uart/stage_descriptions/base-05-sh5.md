@@ -11,6 +11,8 @@ shift 2nd bit (b1):  b1 b0 . . . . . .
 after 8 shifts:      b7 b6 b5 b4 b3 b2 b1 b0
 ```
 
+Name your circuit `shift_in`:
+
 | Port     | Direction | Width | Meaning                                    |
 |----------|-----------|-------|--------------------------------------------|
 | `clk`    | input     | 1     | clock                                      |
@@ -32,6 +34,8 @@ decl data;
 let lower: uint<7> = trunc(data >> 1);
 reg(clk) data: uint<8> reset(rst: 0) = if shift { top_bit.concat(lower) } else { data };
 ```
+
+Here, `top_bit` has to be a `uint<1>`: a `bool` isn't an integer, so it has no `.concat()`. An `if` converts any `bool`: `let digit: uint<1> = if flag { 1 } else { 0 };`.
 {{/language_is_spade}}
 
 ### Tests

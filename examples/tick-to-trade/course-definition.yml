@@ -116,7 +116,7 @@ stages:
 
   - slug: "pf3"
     name: "No page faults on the hot path"
-    difficulty: hard
+    difficulty: medium
     primary_extension_slug: "os-tuning"
     marketing_md: |-
       In this stage, you'll make sure trading never touches memory for the first time.

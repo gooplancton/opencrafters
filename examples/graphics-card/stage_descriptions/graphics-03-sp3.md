@@ -58,3 +58,6 @@ The tester lets the beam run over the screen, starting in line 524, and draws yo
 - Not every sprite is in every line. What should its register contain if it isn't?
 - There's no reset. The registers are loaded before the first line that's tested.
 - `x - left edge` is the column inside the sprite, but only if it's between 0 and 15. With unsigned numbers, a negative result wraps around and becomes a large one, so a single comparison is enough.
+{{#language_is_spade}}
+- In Spade, the difference of two 10-bit numbers has 11 bits. A negative result is still a large number.
+{{/language_is_spade}}

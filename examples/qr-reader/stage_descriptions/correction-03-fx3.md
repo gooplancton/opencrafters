@@ -25,9 +25,9 @@ Y = X · Ω(X⁻¹) / Λ'(X⁻¹)
 
 ### When it can't be fixed
 
-A block with `n` error correction codewords can have at most `n / 2` errors. With more, there's no solution, or a wrong one. A reader must not print nonsense, so check the result. Decoding has failed if:
+A block with `e` error correction codewords can have at most `e / 2` errors. With more, there's no solution, or a wrong one. A reader must not print nonsense, so check the result. Decoding has failed if:
 
-- Λ has a degree higher than `n / 2`, or
+- Λ has a degree higher than `e / 2`, or
 - the number of roots you found isn't the degree of Λ, or
 - the syndromes of the repaired block aren't all 0.
 

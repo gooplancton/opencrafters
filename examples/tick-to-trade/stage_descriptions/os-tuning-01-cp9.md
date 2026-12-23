@@ -4,13 +4,13 @@ Welcome to OS tuning! Your engine now spins on a CPU. In this extension, you'll 
 
 By default the scheduler moves threads between CPUs to balance load. Each move costs you: the thread lands on a CPU whose caches (L1, L2) don't hold its data, and the first few microseconds there are slow. Pinning keeps the thread on one CPU, where its data stays hot.
 
-On Linux, `sched_setaffinity` restricts a thread to a set of CPUs:
+On Linux, `sched_setaffinity` restricts a thread to a set of CPUs. The `libc` crate has it, with the same three arguments as in C:
 
-```rust
-let mut set: libc::cpu_set_t = unsafe { std::mem::zeroed() };
-unsafe { libc::CPU_SET(cpu, &mut set) };
-unsafe { libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set) }; // 0 = this thread
-```
+- `pid`: the ID of the thread. 0 means the thread that makes the call.
+- `cpusetsize`: the size of the set in bytes.
+- `mask`: a pointer to the set, a `cpu_set_t`. It has one bit per CPU. Start with a zeroed one, which is empty, and add CPUs with `libc::CPU_SET`.
+
+It returns 0 if it worked, and -1 if it didn't. `std::io::Error::last_os_error()` then tells you why. Don't ignore it, or you'll wonder why nothing changed.
 
 Production systems go further: the `isolcpus` kernel parameter and IRQ affinity keep every other task and interrupt off the trading cores. Those need control over the kernel's boot parameters, so they're out of scope here.
 

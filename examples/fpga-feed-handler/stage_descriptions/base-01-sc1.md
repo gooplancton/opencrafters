@@ -19,7 +19,7 @@ cycle     0    1    2    3    4    5    6    7
 in_valid  ‾‾‾‾‾‾‾‾‾‾‾‾‾‾____‾‾‾‾‾‾‾‾‾‾‾‾‾‾____
 in_data   45   00   1c   ..   11   37   ab   ..
 in_last   ____________________‾‾‾‾_______________
-          |---- packet 1 (5 bytes) ---| packet 2 ...
+          |-- packet 1 (4 bytes) --|-- packet 2 ...
 ```
 
 ### The stream counter

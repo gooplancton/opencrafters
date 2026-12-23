@@ -46,6 +46,6 @@ To see what your compiler generated, write its bytes to a file and disassemble
 them (`apt-get install binutils` in a container):
 
 ```sh
-objdump -D -b binary -m i386:x86-64 code.bin   # x86-64
-objdump -D -b binary -m aarch64 code.bin       # arm64
+objdump -D -b binary -M intel -m i386:x86-64 code.bin   # x86-64
+objdump -D -b binary -m aarch64 code.bin                # arm64
 ```

@@ -91,4 +91,4 @@ stages:
     name: "Wire to wire"
     difficulty: medium
     marketing_md: |-
-      In this stage, you'll go from network bytes in to order bytes out in under 8 cycles.
+      In this stage, you'll go from network bytes in to order bytes out in at most 8 cycles.

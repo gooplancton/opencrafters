@@ -63,7 +63,7 @@ Profit                             1,341         1,508
 Risk (standard deviation)            123           407
 ```
 
-You know the two parts of the profit from the previous stage. The **standard deviation** says how much the result differs from one market to the next.
+You know the two parts of the profit from the previous stage. The **standard deviation** says how much the result differs from one market to the next. In this stage, it's fine if yours is as high as that of the fixed quotes.
 
 ### Notes
 

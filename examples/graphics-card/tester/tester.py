@@ -519,11 +519,6 @@ def test_sp3(cx):
     picture("Four sprites", shown)
 
 
-def test_pg4(cx):
-    check_pong(cx)
-    check_card(cx)
-
-
 # How a paddle can meet the ball: its distance from the ball's line just before, and its last move.
 PLANS = [(-28, 0), (-60, 0), (4, 0),  # hits in the middle, and with the last 4 lines at both ends
          (-64, 0), (8, 0),            # misses by the smallest possible distance
@@ -531,7 +526,7 @@ PLANS = [(-28, 0), (-60, 0), (4, 0),  # hits in the middle, and with the last 4 
          (-60, -1), (4, 1)]           # misses only because of the last move
 
 
-def check_pong(cx):
+def test_pn4(cx):
     """Plays a long game, with all the close calls."""
     rng, game = cx.rng, Pong(FONT)
     body = ["in_rst = 1; tick; tick; in_rst = 0;"]
@@ -595,7 +590,7 @@ def check_pong(cx):
                    f"{seen.get('left player scored', 0) + seen.get('right player scored', 0)} points")
 
 
-def check_card(cx):
+def test_pg4(cx):
     """The finished card, with the monitor connected to its wires."""
     buttons = cx.rng.choice([LEFT_UP | RIGHT_DOWN, LEFT_DOWN | RIGHT_UP])
     lint(cx.log, cx.repo, "graphics_card")
@@ -618,7 +613,7 @@ def check_card(cx):
 STAGES = {
     "sc1": test_sc1, "sy2": test_sy2, "cb3": test_cb3, "bx4": test_bx4, "pt5": test_pt5,
     "tm6": test_tm6, "dc7": test_dc7, "ct8": test_ct8, "sr9": test_sr9, "hd0": test_hd0,
-    "tx1": test_tx1, "tl2": test_tl2, "sp3": test_sp3, "pg4": test_pg4,
+    "tx1": test_tx1, "tl2": test_tl2, "sp3": test_sp3, "pn4": test_pn4, "pg4": test_pg4,
 }
 
 

@@ -42,7 +42,7 @@ jl    loop
 This is where most optimizers go wrong. Think about these cases:
 
 - **`r4` is used again later.** Then you still need its value. You can only skip storing it if no path from here reads it before writing it. A register like this is called **dead**.
-- **The comparison overwrites an operand**, as in `lt r0, r0, r1`. After it, the numbers that were compared are no longer all there.
+- **The comparison overwrites an operand**, as in `lt r0, r0, r1`. After it, the numbers that were compared are no longer all there, so comparing them again at the jump could give a different answer.
 - **Something jumps to the `jnz`** from elsewhere, with a different value in `r4`.
 
 To know whether a register is dead, compute **liveness**: for every instruction, the set of registers whose value may still be needed.

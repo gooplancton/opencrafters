@@ -20,6 +20,8 @@ On every clock edge, the register takes the value computed from its current valu
 
 ### The counter
 
+Name it `counter`. The tester finds each of your circuits by its name, so spell it exactly like this:
+
 | Port    | Direction | Width | Meaning                              |
 |---------|-----------|-------|--------------------------------------|
 | `clk`   | input     | 1     | clock                                |
@@ -30,28 +32,30 @@ On every clock edge, the register takes the value computed from its current valu
 On each rising clock edge: if `rst` is 1, `count` becomes 0; otherwise, if `en` is 1, `count` increases by 1. It wraps from 255 to 0.
 
 {{#language_is_systemverilog}}
-In SystemVerilog, describe registers with `always_ff @(posedge clk)` and assign them with non-blocking assignments (`<=`):
+In SystemVerilog, describe registers with `always_ff @(posedge clk)` and assign them with non-blocking assignments (`<=`). For example, this 4-bit register stores `d` when `load` is 1, and otherwise keeps its value:
 
 ```systemverilog
+logic [3:0] saved;
+
 always_ff @(posedge clk) begin
-    if (rst)     count <= 8'd0;
-    else if (en) count <= count + 8'd1;
+    if (rst)       saved <= 4'd0;
+    else if (load) saved <= d;
 end
 ```
 
-`8'd0` is an 8-bit decimal 0. Always use `<=` in `always_ff`: every register then updates at the same instant, from the values before the edge.
+`4'd0` is a 4-bit decimal 0. Always use `<=` in `always_ff`: every register then updates at the same instant, from the values before the edge.
 {{/language_is_systemverilog}}
 {{#language_is_spade}}
-In Spade, a register is declared with `reg(clk)`, an optional reset value, and the expression for its next value. It can refer to itself:
+In Spade, a register is declared with `reg(clk)`, an optional reset value, and the expression for its next value. It can refer to itself. For example, this 4-bit register stores `d` when `load` is 1, and otherwise keeps its value:
 
 ```spade
-entity counter(clk: clock, rst: bool, en: bool) -> uint<8> {
-    reg(clk) count: uint<8> reset(rst: 0) = if en { trunc(count + 1) } else { count };
-    count
+entity storage(clk: clock, rst: bool, load: bool, d: uint<4>) -> uint<4> {
+    reg(clk) saved: uint<4> reset(rst: 0) = if load { d } else { saved };
+    saved
 }
 ```
 
-Units with registers are `entity`s rather than `fn`s. Spade never silently loses bits: `count + 1` is a `uint<9>`, so `trunc` cuts it back to 8 bits, which gives you the wrap-around.
+Units with registers are `entity`s rather than `fn`s. Spade never silently loses bits: adding 1 to a `uint<8>` gives a `uint<9>`. `trunc(...)` cuts a number back to the width you need by dropping its top bits.
 {{/language_is_spade}}
 
 ### Tests

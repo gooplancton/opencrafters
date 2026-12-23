@@ -20,6 +20,27 @@ func square
 
 ### Tests
 
+This program, `fib.jasm`, computes Fibonacci numbers:
+
+```
+func main
+  call r1, fib, r0
+  ret r1
+
+func fib
+  const r1, 2
+  lt r2, r0, r1
+  jnz r2, base
+  const r1, 1
+  sub r2, r0, r1
+  call r3, fib, r2
+  sub r2, r2, r1
+  call r4, fib, r2
+  add r0, r3, r4
+base:
+  ret r0
+```
+
 ```bash
 $ ./your_program.sh run fib.jasm 10
 55

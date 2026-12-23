@@ -6,6 +6,13 @@ Taking a timestamp after `recv` returns tells you when your code got the packet,
 
 In Rust, `std` doesn't expose control messages, so use the `libc` crate (already in your `Cargo.toml`): `setsockopt`, `recvmsg`, and the `CMSG_FIRSTHDR`, `CMSG_NXTHDR` and `CMSG_DATA` helpers.
 
+`recvmsg` takes a `msghdr` struct, which describes two buffers of yours:
+
+- `msg_iov` points to an `iovec`: the address and the length of the buffer for the packet itself. (It could be a list of several, but you need only one, so `msg_iovlen` is 1.)
+- `msg_control` points to the buffer for control messages, and `msg_controllen` is its size in bytes. 128 bytes are plenty, but the buffer must be aligned to 8 bytes, as an array of `u64` is.
+
+Afterwards, the helpers let you walk through the control messages. Yours has the level `SOL_SOCKET` and the type `SCM_TIMESTAMPNS`. The kernel overwrites `msg_controllen` with the number of bytes it used, so set it again before every call.
+
 ### Tests
 
 Fill the order's `rx_time` field with the kernel receive time of the packet that triggered it, in nanoseconds since the epoch. The tester checks that it's set and falls between the moment it sent the packet and the moment it received your order, and reports how long your engine took from the kernel to the exchange:

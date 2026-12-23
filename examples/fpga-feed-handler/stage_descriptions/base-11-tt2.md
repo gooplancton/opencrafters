@@ -12,6 +12,8 @@ At 250 MHz, a typical clock for this kind of design, 8 cycles is 32 nanoseconds.
 
 ### Ports
 
+Write a module named `tick_to_trade`:
+
 | Port | Direction | Width | Meaning |
 |------|-----------|-------|---------|
 | `clk`, `rst`, `in_valid`, `in_data`, `in_last` | input | | the Ethernet stream |

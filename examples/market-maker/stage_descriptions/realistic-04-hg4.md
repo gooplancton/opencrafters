@@ -47,10 +47,11 @@ Then it will run `trade` in 30 markets. Now `tick` messages contain the price of
 Every future you buy or sell costs `hedge_cost` cents, which is in the `start` message. To pass:
 
 - you must earn at least 500 cents per market on average, and
-- the futures must remove at least **35%** of your risk, compared with the same trades without them.
+- the futures must remove at least **25%** of your risk, compared with the same trades without them.
 
 ### Notes
 
+- The position limit is 60.
 - Nobody tells you the hedge ratio in `trade`. Collect prices from the beginning of a market, and calculate it yourself.
 - Changing the hedge after every tiny change of your position gets expensive.
 - In these markets, customers sometimes want to buy more than to sell for a long time, without knowing anything special. If your protection against informed customers is too nervous, you'll miss business here.

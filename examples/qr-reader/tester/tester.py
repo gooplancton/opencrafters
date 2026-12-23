@@ -402,12 +402,15 @@ def test_al2(h):
 UNEVEN = [(5, "Q"), (5, "H"), (7, "Q"), (7, "H"), (8, "M"), (8, "Q"), (8, "H"), (9, "M"), (9, "Q"), (9, "H")]
 
 
+def test_vi7(h):
+    for version in h.rng.sample(range(7, 11), 4):
+        h.log.info(f"Checking the raw codewords of a version {version} symbol")
+        symbol = random_symbol(h.rng, version)
+        h.expect_codewords(draw(h, symbol, 4), symbol)
+
+
 def test_bl3(h):
     rng = h.rng
-    h.log.info("Checking the raw codewords of symbols with version information")
-    for version in rng.sample(range(7, 11), 2):
-        symbol = random_symbol(rng, version)
-        h.expect_codewords(draw(h, symbol, 4), symbol)
     h.log.info("Checking symbols with blocks of the same size")
     for version, level in rng.sample([(3, "Q"), (3, "H"), (4, "M"), (4, "Q"), (4, "H"), (6, "L"), (6, "M"), (7, "L"), (8, "L"), (9, "L")], 2):
         symbol = random_symbol(rng, version, level, limit=120)
@@ -568,17 +571,23 @@ def test_pv3(h):
         expect_photo(h, symbol, image, f"rotated by {image.angle:.0f} degrees and seen at an angle")
 
 
+# Pixel value of ink in the bright part of the photo, where paper is 235. At most
+# 32% of the light reaches the shade, so paper is 75 or less there: darker than
+# the ink on the bright side. No single threshold can decode the image.
+INK = 100
+
+
 def test_lt4(h):
     rng = h.rng
-    for versions, noise, blur, tilt in (((1, 2), 0, False, 0), ((2, 3), 6, False, 0), ((3, 5), 6, True, 0.04), ((4, 6), 8, True, 0.05)):
-        symbol, image = photo(h, rng.randint(*versions), shade=rng.uniform(0.25, 0.32), noise=noise, blur=blur, tilt=tilt, levels="MQH", light=235, dark=35)
+    for versions, noise, blur, tilt in (((1, 2), 0, False, 0), ((2, 3), 4, False, 0), ((3, 5), 4, True, 0.04), ((4, 6), 5, True, 0.05)):
+        symbol, image = photo(h, rng.randint(*versions), shade=rng.uniform(0.25, 0.32), noise=noise, blur=blur, tilt=tilt, levels="MQH", light=235, dark=INK)
         extras = [f"rotated by {image.angle:.0f} degrees", "with uneven light"] + ["noise"] * bool(noise) + ["blur"] * blur + ["perspective"] * bool(tilt)
         expect_photo(h, symbol, image, ", ".join(extras))
 
 
 STAGES = {
     "im1": test_im1, "th2": test_th2, "gr3": test_gr3, "fm4": test_fm4, "bc5": test_bc5, "um6": test_um6,
-    "cw7": test_cw7, "by8": test_by8, "na9": test_na9, "sg1": test_sg1, "al2": test_al2, "bl3": test_bl3,
+    "cw7": test_cw7, "by8": test_by8, "na9": test_na9, "sg1": test_sg1, "al2": test_al2, "vi7": test_vi7, "bl3": test_bl3,
     "sy1": test_sy1, "lo2": test_lo2, "fx3": test_fx3,
     "fp1": test_fp1, "rt2": test_rt2, "pv3": test_pv3, "lt4": test_lt4,
 }

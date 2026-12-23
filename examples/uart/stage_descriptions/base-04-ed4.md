@@ -10,6 +10,8 @@ A register delays a signal by one cycle. Keep a copy of `signal` from the previo
 | 1        | 0       | falling edge |
 | equal    | equal   | no change    |
 
+Name your circuit `edge_detect`:
+
 | Port     | Direction | Width | Meaning                                   |
 |----------|-----------|-------|-------------------------------------------|
 | `clk`    | input     | 1     | clock                                     |

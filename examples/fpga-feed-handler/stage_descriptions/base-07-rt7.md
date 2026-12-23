@@ -26,7 +26,13 @@ The register after `read_memory` is what makes it a block RAM read. A read and a
 
 BRAM contents can't be reset, but you need to know which symbols have a price yet. Track that separately in a 256-bit register that the reset clears.
 
+{{#language_is_spade}}
+To work with a single bit of a wide register, use shifts: `x >> n` moves bit `n` to the lowest position, and a 1 shifted left by `n` has only bit `n` set. Both operands need the same width, so `zext` the symbol first.
+{{/language_is_spade}}
+
 ### Ports
+
+Write a module named `ref_table`:
 
 | Port        | Direction | Width | Meaning                                                   |
 |-------------|-----------|-------|-----------------------------------------------------------|

@@ -17,7 +17,7 @@ There are 16 bytecode registers and fewer machine registers you can use, so some
 2. Give machine registers to those with the highest counts.
 3. Give the others a stack slot, as before.
 
-Use **callee-saved** registers: calls and helpers don't change them, so nothing has to be saved around a call. In exchange, a function must save the ones it uses in its prologue, and restore them in its epilogue.
+Use **callee-saved** registers: calls and helpers don't change them, so nothing has to be saved around a call. In exchange, a function must save the ones it uses in its prologue, and restore them in its epilogue. On x86-64, the registers it pushes count for the stack alignment too.
 
 | x86-64                               | arm64                       |
 |--------------------------------------|-----------------------------|
@@ -30,7 +30,7 @@ One of them holds your context pointer.
 Your templates now have to handle operands that can be in a register or in a slot. Try to work on the registers directly instead of copying everything to `rax` and back:
 
 - arm64 instructions have three operands, so `add r1, r2, r3` is a single instruction.
-- x86-64 instructions overwrite their first operand: `add r1, r2, r3` becomes `mov r1, r2` and `add r1, r3`. This breaks if `r1` and `r3` are the same register, because the `mov` destroys an operand. Watch out for `sub r1, r0, r1`!
+- x86-64 instructions overwrite their first operand: if `r1`, `r2` and `r3` live in `rbx`, `r12` and `r13`, then `add r1, r2, r3` becomes `mov rbx, r12` and `add rbx, r13`. This breaks if the destination is also the second operand, because the `mov` destroys it. Watch out for `sub r1, r0, r1`!
 
 ### Tests
 

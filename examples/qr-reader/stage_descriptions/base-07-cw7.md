@@ -31,5 +31,5 @@ Print all codewords after removing the mask, in hexadecimal with two lowercase d
 
 ### Notes
 
-- Don't change direction when you skip column 6: the pair (8,7) goes down, so the pair (5,4) goes up.
+- Column 6 doesn't count as a column pair, so the directions keep alternating: the pair (8,7) goes up, and the next one, (5,4), goes down.
 - When a codeword is wrong, the tester shows the 8 modules it's stored in.

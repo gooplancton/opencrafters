@@ -18,6 +18,8 @@ There's no clock wire: the receiver knows the bit duration in advance and synchr
 
 ### Ports
 
+Name your circuit `uart_tx`:
+
 | Port      | Direction | Width | Meaning                                     |
 |-----------|-----------|-------|---------------------------------------------|
 | `clk`     | input     | 1     | clock                                       |
@@ -33,6 +35,8 @@ There's no clock wire: the receiver knows the bit duration in advance and synchr
 ### State machines
 
 A state machine is a register holding the current **state** (for example `IDLE` or `SENDING`), plus logic that computes the next state from the current state and the inputs. For the transmitter you'll also need registers for the byte being sent (a shift register again!), a bit counter, and a timer counting the cycles of each bit.
+
+The timer works like your `tick_gen`, with one difference. `tick_gen` never stops, so its next tick can come at any moment after a byte is accepted, and the start bit could be too short. This timer has to start over when a frame begins.
 
 {{#language_is_systemverilog}}
 ```systemverilog

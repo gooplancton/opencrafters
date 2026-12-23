@@ -4,6 +4,8 @@ Welcome to the FAST decoder challenge! Over the next stages you'll peel a market
 pcap record -> Ethernet frame -> IPv4 packet -> UDP datagram -> feed packet -> FAST messages -> FIX fields
 ```
 
+**Market data** is the stream of prices and trades that an exchange sends to everyone who follows its markets. **FIX** (Financial Information eXchange) is the standard message format in finance. A FIX message is a list of `tag=value` pairs, and every numeric tag has a fixed meaning. For example, `55=ESZ5|270=4501.25` says that the symbol (tag 55) is `ESZ5` and the price (tag 270) is 4501.25. FAST is a compact binary encoding of these messages.
+
 In this stage, you'll start at the outermost layer: the header of a **pcap** capture file.
 
 ### The pcap format

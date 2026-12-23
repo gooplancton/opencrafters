@@ -93,7 +93,7 @@ stages:
     name: "The HDMI cable"
     difficulty: medium
     marketing_md: |-
-      In this stage, you'll connect all the channels, and a monitor will show your picture.
+      In this stage, you'll connect all the channels, and send a picture to a monitor.
 
   - slug: "tx1"
     name: "Text"
@@ -116,9 +116,16 @@ stages:
     marketing_md: |-
       In this stage, you'll put moving characters in front of the background.
 
-  - slug: "pg4"
+  - slug: "pn4"
     name: "Pong"
     difficulty: hard
     primary_extension_slug: "graphics"
     marketing_md: |-
-      In this stage, you'll build a game in hardware, and play it on your graphics card.
+      In this stage, you'll build a game in hardware: Pong, with paddles, a ball and a score.
+
+  - slug: "pg4"
+    name: "The finished graphics card"
+    difficulty: easy
+    primary_extension_slug: "graphics"
+    marketing_md: |-
+      In this stage, you'll connect the game to your HDMI output, and see it on a monitor.

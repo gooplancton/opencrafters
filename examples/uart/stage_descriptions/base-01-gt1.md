@@ -4,7 +4,7 @@ In this stage, you'll build the simplest kind of circuit: **combinational logic*
 
 ### The majority gate
 
-`y` should be 1 when at least two of the three inputs `a`, `b` and `c` are 1:
+Name your circuit `majority`. Its output `y` should be 1 when at least two of the three inputs `a`, `b` and `c` are 1:
 
 | a | b | c | y |
 |---|---|---|---|

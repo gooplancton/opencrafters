@@ -10,7 +10,7 @@ Your competitors:
 - **Leaning** also takes its position into account.
 - **Cautious** does the same, but with a wider spread.
 
-The markets contain everything you've met so far: a rather wide spread on the big exchange, a small fee, informed customers, and news from time to time.
+The markets contain almost everything you've met so far: a rather wide spread on the big exchange, a small fee, informed customers, and news from time to time. Only the future is missing, so you can't hedge.
 
 ### Finding your price
 

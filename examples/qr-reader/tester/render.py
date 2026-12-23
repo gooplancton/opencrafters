@@ -69,6 +69,11 @@ def project(h, x, y):
 MAX_ALIGNMENT_OFFSET = 3.5
 
 
+# Where a shadow begins, as a share of the symbol's extent. It ends just as far
+# from the other side, so both sides have a strip with even light.
+SHADOW_START = 0.1
+
+
 class Photo:
     """A symbol seen by a camera: rotated, tilted, badly lit, noisy, among other things."""
 
@@ -98,6 +103,7 @@ class Photo:
         self.forward = homography(square, quad)
         self.inverse = homography(quad, square)
         self.finders = [project(self.forward, *p) for p in ((3.5, 3.5), (n - 3.5, 3.5), (3.5, n - 3.5))]
+        self.quad = quad
         self.pixels = self._draw(rng, modules, clutter, dark, light, shade, noise, blur)
 
     def _alignment_offset(self, h):
@@ -153,17 +159,19 @@ class Photo:
             for _ in range(2):
                 cover = [[(p + 2 * q + r) / 4 for p, q, r in zip([row[0]] + row, row, row[1:] + [row[-1]])] for row in cover]
                 cover = [list(col) for col in zip(*cover)]
-        # Light falls off linearly from 1 to `shade` in a random direction.
+        # One side of the symbol is in the shade: the light goes from 1 to
+        # `shade` across it, in a random direction.
         t = rng.uniform(0, 2 * math.pi)
         dx, dy = math.cos(t), math.sin(t)
-        corners = [x * dx + y * dy for x in (0, width) for y in (0, height)]
+        corners = [x * dx + y * dy for x, y in self.quad]
         lo, span = min(corners), max(corners) - min(corners)
+        start, span = lo + SHADOW_START * span, (1 - 2 * SHADOW_START) * span
         out = bytearray()
         for y, row in enumerate(cover):
             for x, dark_part in enumerate(row):
                 v = light + (dark - light) * dark_part / 4
                 if shade < 1:
-                    v *= 1 - (1 - shade) * (x * dx + y * dy - lo) / span
+                    v *= shade ** max(0, min(1, (x * dx + y * dy - start) / span))
                 if noise:
                     v += rng.gauss(0, noise)
                 out.append(max(0, min(255, round(v))))

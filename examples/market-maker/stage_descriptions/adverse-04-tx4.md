@@ -10,7 +10,7 @@ Leaning alone doesn't save you. It assumes that customers come and go at random,
 
 ### Reading the flow
 
-You don't know who's informed. But you see all customers in `trades`, even those who didn't trade with you. In normal times, buyers and sellers arrive in about equal numbers. So measure how one-sided the **order flow** has been lately. You know a good tool for that: the moving average from "Measure volatility" works here too, with +1 for a buyer and -1 for a seller.
+You don't know who's informed. But you see all customers in `trades`, even those who didn't trade with you. In normal times, buyers and sellers arrive in about equal numbers. So measure how one-sided the **order flow** has been lately. You know a good tool for that: the moving average from "Measure volatility" works here too. Update it once per step: count +1 for every buyer and -1 for every seller in `trades`, and feed in the sum. If nobody came, the sum is 0, so your number calms down in quiet times.
 
 A few buyers in a row are nothing special, that's just chance. If you panic every time, you'll miss a lot of good business. Print your number in a market without informed customers, to get a feeling for what's normal.
 

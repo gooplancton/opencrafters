@@ -2,6 +2,8 @@ In this stage, you'll put it all together: a device that receives text over its 
 
 ### The echo device
 
+Name it `echo`:
+
 | Port      | Direction | Width | Meaning           |
 |-----------|-----------|-------|-------------------|
 | `clk`     | input     | 1     | clock             |
@@ -41,4 +43,4 @@ The FIFO and the transmitter feed each other (the transmitter reads the FIFO's h
 
 The tester sends a string of 14 to 22 characters and decodes what comes back on `tx`.
 
-Congratulations: you've built a complete serial device from scratch! Next steps on real hardware: synthesize it with [Yosys](https://github.com/YosysHQ/yosys) for a cheap FPGA board and talk to it from your computer's terminal.
+Congratulations: you've built a complete serial device from scratch! Next steps on real hardware: synthesize it with [Yosys](https://github.com/YosysHQ/yosys) for a cheap FPGA board and talk to it from your computer's terminal. One thing to add first: a real `rx` line can change right at a clock edge, and then parts of your circuit may disagree about its value. The usual cure is to pass `rx` through two registers in a row before anything else reads it.

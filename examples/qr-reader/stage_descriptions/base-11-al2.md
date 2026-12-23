@@ -39,7 +39,7 @@ This is the number of data codewords for the symbols that the tester decodes in 
 | 4       | 80  |     |     |     |
 | 5       | 108 |     |     |     |
 
-The other ones have their data divided into blocks. That's for the next stage.
+The other ones have their data divided into blocks. That's for a later stage.
 
 ### Tests
 

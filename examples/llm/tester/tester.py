@@ -43,6 +43,10 @@ class TestFailed(Exception):
         self.details = details  # printed without the error color
 
 
+class TimedOut(TestFailed):
+    pass
+
+
 class Logger:
     def __init__(self, prefix):
         self.prefix = prefix
@@ -78,8 +82,10 @@ def show(data):
 
 
 class Result:
-    def __init__(self, code, stdout, seconds, peak):
-        self.code, self.stdout, self.seconds, self.peak = code, stdout, seconds, peak
+    """cpu is the processor time of all threads. Unlike seconds, it hardly depends on what else the computer is doing."""
+
+    def __init__(self, code, stdout, seconds=0.0, cpu=0.0, peak=0):
+        self.code, self.stdout, self.seconds, self.cpu, self.peak = code, stdout, seconds, cpu, peak
 
 
 class Harness:
@@ -176,7 +182,7 @@ class Harness:
                     os.killpg(proc.pid, 9)
                     os.wait4(proc.pid, 0)
                     proc.returncode = -9
-                    raise TestFailed(f"Your program didn't finish within {timeout} seconds")
+                    raise TimedOut(f"Your program didn't finish within {timeout} seconds")
                 time.sleep(0.002)
         finally:
             seconds = time.monotonic() - started
@@ -187,7 +193,7 @@ class Harness:
         proc.returncode = code = os.waitstatus_to_exitcode(status)
         if code != 0:
             raise TestFailed(f"Expected exit code 0, got {code}")
-        return Result(code, stdout, seconds, usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024))
+        return Result(code, stdout, seconds, usage.ru_utime + usage.ru_stime, usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024))
 
     def show_output(self, *streams):
         lines = [line for s in streams for line in s.decode("utf-8", "backslashreplace").splitlines()]
@@ -403,6 +409,24 @@ def test_em7(h):
             ("if you divide by the length (the sum instead of the mean)", raw / np.linalg.norm(raw, axis=1, keepdims=True))], ("token", "number"))
 
 
+def test_qh8(h):
+    for i in range(4):
+        directory, m, _ = h.small()
+        c = m.config
+        ids = h.ids(1, 1) if i == 0 else h.ids(2, 7)
+        x, w = norm(m.embedded(ids)), m.layers[0]["self_attn.q_proj"]
+        q = (x @ w.T).reshape(len(ids), c.heads, c.head_dim)
+        rows = lambda a: norm(a).reshape(len(ids), -1)  # noqa: E731
+        h.log.plain(f"This model has {c.heads} heads with {c.head_dim} numbers each")
+        h.expect_matrix(h.run("query-heads", directory, *ids, quiet=True), rows(q), [
+            ("without the normalization at the end", q.reshape(len(ids), -1)),
+            ("if you normalize the whole row instead of each head on its own", norm(q.reshape(len(ids), -1))),
+            ("with the rotation. That belongs to the `queries` command only", rows(m.rotate(q))),
+            ("if you multiply with the columns of the matrix instead of its rows", rows((x @ w).reshape(q.shape))),
+            ("if you print the heads in a different order (all tokens of head 0 first)", rows(q).reshape(len(ids), c.heads, -1).transpose(1, 0, 2).reshape(len(ids), -1))],
+            ("token", "number"))
+
+
 def test_rp8(h):
     for i in range(4):
         directory, m, _ = h.small()
@@ -614,38 +638,36 @@ def test_sm6(h):
     h.log.success("✓ Two runs give different samples")
 
 
-def growth(h, run, short_run, long_run):
-    """How much longer long_run tokens take than short_run, without the start-up time."""
-    base = min(run(1).seconds for _ in range(2))
-    quick = max(min(run(short_run).seconds for _ in range(2)) - base, 0.02)
-    return (run(long_run).seconds - base) / quick
-
-
 def test_kv7(h):
     for count in (12, 30):
         directory, m, tokenizer, text, prompt, out = greedy_case(h, count)
         h.expect_text(h.run("generate", directory, count, text), tokenizer.decode_bytes(out), ids_note(tokenizer, prompt, out))
     h.log.info("Now with a bigger model, to see how the time grows with the length of the text")
     config = Config(256, 4, 4, 2, 521)
-    directory, m, tokenizer, text, prompt, out = greedy_case(h, 640, config=config, prompts=("Hello",))
-    results = {}
-
-    def run(count):
-        results[count] = h.run("generate", directory, count, text, quiet=True, timeout=90)
-        return results[count]
-
-    # Other programs can slow down a single measurement, so a bad one gets another chance.
+    directory, m, tokenizer, text, prompt, out = greedy_case(h, 320, config=config, prompts=("Hello",))
+    short_run, long_run, limit = 40, 320, 20
+    # Threads that wait for each other can use a lot of processor time on a busy computer, so the usual libraries get only one.
+    env = {f"{library}_NUM_THREADS": "1" for library in ("OPENBLAS", "OMP", "MKL", "RAYON")} | {"VECLIB_MAXIMUM_THREADS": "1"}
+    hint = "It looks like every new token still goes through the model together with all the tokens before it."
+    times = {1: math.inf, short_run: math.inf, long_run: math.inf}
+    # Anything that disturbs a measurement makes it longer, so the shortest one of each length counts.
     for attempt in range(3):
-        if attempt:
-            h.log.plain("That was slow. Measuring again, in case your computer was busy")
-        ratio = growth(h, run, 160, 640)
-        h.expect_text(results[640], tokenizer.decode_bytes(out), ids_note(tokenizer, prompt, out))
-        h.log.plain(f"640 tokens take {results[640].seconds:.2f} s, and 160 tokens {results[160].seconds:.2f} s: {ratio:.1f} times as long, without the start-up time")
-        if ratio <= 10 or results[640].seconds > 10:
+        for count in (1, short_run) * 3 + (long_run,):
+            try:
+                result = h.run("generate", directory, count, text, quiet=True, timeout=60, env=env)
+            except TimedOut as e:
+                raise TestFailed(str(e), hint if count == long_run else "")
+            h.expect_text(result, tokenizer.decode_bytes(out[:count]), ids_note(tokenizer, prompt, out[:count]))
+            times[count] = min(times[count], result.cpu)
+        ratio = (times[long_run] - times[1]) / max(times[short_run] - times[1], 0.02)
+        h.log.plain(f"Processor time: {times[1]:.2f} s for 1 token, {times[short_run]:.2f} s for {short_run} and {times[long_run]:.2f} s for {long_run}. "
+                    f"That's {ratio:.1f} times as much for {long_run} tokens as for {short_run}, without the start")
+        if ratio <= limit or (attempt and ratio > 2 * limit):
             break
-    if ratio > 10:
-        raise TestFailed("4 times as many tokens should take roughly 4 times as long",
-                         "It looks like every new token still goes through the model together with all the tokens before it.")
+        if attempt < 2:
+            h.log.plain("That's a lot. Measuring again, to be sure")
+    if ratio > limit:
+        raise TestFailed(f"{long_run // short_run} times as many tokens should take roughly {long_run // short_run} times as much processor time", hint)
     h.log.success("✓ The time grows with the number of tokens, not with its square")
 
 
@@ -709,8 +731,14 @@ def test_tl9(h):
         note = f"After the model writes {expression!r}, your program should continue with these tokens: {' '.join(map(str, output))}" if answer is not None \
             else f"{expression!r} has no result, so your program shouldn't add anything"
         expect_chat(h, h.run("chat", directory, 60, stdin="Calculate\n"), tokenizer, [reply], note)
-
-
+    h.log.plain("Now the reply is cut off, because it reaches the maximum length after the calculation")
+    tokens = [s["<|python_start|>"], *tokenizer.encode(f"{a}+{b}"), s["<|python_end|>"]]
+    after = tokenizer.encode(" of the and to in")
+    directory, *_ = h.scripted(tokenizer, [*tokens, s["<|output_end|>"], *after])
+    output = [s["<|output_start|>"], *tokenizer.encode(str(a + b)), s["<|output_end|>"]]
+    reply = [*tokens, *output, *after[:2]]
+    expect_chat(h, h.run("chat", directory, len(reply), stdin="Calculate\n"), tokenizer, [reply],
+                f"With at most {len(reply)} tokens, the reply is: {' '.join(map(str, reply))}\nThe result that your program adds counts too: {' '.join(map(str, output))}")
 
 
 def test_nc0(h):
@@ -966,7 +994,7 @@ def test_ls3(h):
         loss = -np.mean([logp[i, t] for i, t in enumerate(ids[1:])])
         shifted = -np.mean([logp[i, t] for i, t in enumerate(ids)])
         result = h.run("loss", directory, text)
-        h.expect_matrix(Result(0, result.stdout.replace(b"loss:", b""), 0, 0), np.array([loss]), [
+        h.expect_matrix(Result(0, result.stdout.replace(b"loss:", b"")), np.array([loss]), [
             ("if you compare each prediction with its own token instead of the one after it", np.array([shifted])),
             ("with base 2 logarithms", np.array([loss / math.log(2)])), ("if you add up the losses instead of averaging", np.array([loss * (len(ids) - 1)]))])
 
@@ -1106,7 +1134,7 @@ def test_fa2(h):
 
 STAGES = {
     "tn1": test_tn1, "wt2": test_wt2, "dc3": test_dc3, "mg4": test_mg4, "sp5": test_sp5, "tr6": test_tr6,
-    "em7": test_em7, "rp8": test_rp8, "at9": test_at9, "mh1": test_mh1, "ml2": test_ml2, "bk3": test_bk3, "lg4": test_lg4,
+    "em7": test_em7, "qh8": test_qh8, "rp8": test_rp8, "at9": test_at9, "mh1": test_mh1, "ml2": test_ml2, "bk3": test_bk3, "lg4": test_lg4,
     "gn5": test_gn5, "sm6": test_sm6, "kv7": test_kv7, "ch8": test_ch8, "tl9": test_tl9, "nc0": test_nc0,
     "ck1": test_ck1, "sd2": test_sd2, "ss3": test_ss3,
     "qz1": test_qz1, "qr2": test_qr2, "ls3": test_ls3,

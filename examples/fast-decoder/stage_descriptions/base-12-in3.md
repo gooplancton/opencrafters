@@ -2,7 +2,7 @@ In this stage, you'll decode complete messages for the first time, turning bytes
 
 ### Decoding a message
 
-A FAST message is decoded by walking its template:
+The first message starts right after the packet's 4-byte sequence number. You decode it by walking its template:
 
 1. Read the presence map.
 2. Read the template identifier (first PMAP bit) and look up the template.

@@ -18,7 +18,7 @@ The function is already running, in the interpreter, with values in its register
 
 ### Counting loops
 
-Count the **backward jumps** the interpreter takes in each function. When a function reaches **10,000** of them, compile it, and continue in compiled code from the target of that jump.
+Count the **backward jumps** the interpreter takes in each function, in total over all its calls. When a function reaches **10,000** of them, compile it, and continue in compiled code from the target of that jump.
 
 ### Entering in the middle
 

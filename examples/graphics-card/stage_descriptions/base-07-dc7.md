@@ -46,7 +46,7 @@ Write a module named `tmds_encoder`:
 | `data`    | input     | 8     | the byte                                       |
 | `word`    | output    | 10    | the encoded byte, **one cycle later**          |
 
-`word` comes from a register: the word for the `data` of one cycle appears after the next clock edge. The calculation is long, and the register gives it a full clock cycle, without the serializer behind it having to wait.
+`word` comes from a register: the word for the `data` of one cycle appears after the next clock edge. The calculation is long, and the register gives it a full clock cycle, before the next part of the circuit uses the result.
 
 ### Tests
 

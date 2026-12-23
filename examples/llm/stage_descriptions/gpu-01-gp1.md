@@ -6,6 +6,31 @@ A processor (CPU) has a few cores that are good at everything. A GPU has thousan
 
 **CUDA** is NVIDIA's version of C++ for this. You don't need an NVIDIA GPU here. If you don't have one, `gpu/build.sh` compiles the same code for your CPU. That's slower than a GPU, but it follows the same rules, and tells you about mistakes that would be hard to find on a real one.
 
+{{#lang_is_python}}
+### Just enough C++
+
+Here's what looks different from Python:
+
+```cpp
+float add_up(const float *x, int n) {
+    float sum = 0;
+    for (int i = 0; i < n; i++) {
+        sum += x[i];
+    }
+    return sum;
+}
+```
+
+- Every variable has a type, and so does the result of a function. `void` means that there is none.
+- The `for` loop starts with `i = 0`, runs as long as `i < n`, and adds 1 to `i` after each round. Statements end with a semicolon.
+- `float *x` is a **pointer**: the place in memory where a list of floats starts. `x[i]` is number `i` of the list. `const` means that the function only reads it.
+- A pointer doesn't know how long the list is, so the length is passed separately. C++ doesn't check whether you go past the end.
+- There are no matrices, only lists. A matrix is stored row by row, as in the model file.
+- `&d` is the place where the variable `d` itself is stored. A function that gets it can change `d`.
+- `n * sizeof(float)` is the size of `n` floats in bytes.
+- `condition ? a : b` is Python's `a if condition else b`.
+
+{{/lang_is_python}}
 ### A kernel
 
 A function that runs on the GPU is called a **kernel**. This one adds two lists of numbers:

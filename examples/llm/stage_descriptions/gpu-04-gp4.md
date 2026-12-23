@@ -1,4 +1,4 @@
-In this stage, you'll write a kernel in which the threads need one common result.
+In this stage, you'll write a kernel in which the threads need one common result. Softmax is a good example. Your model will still compute its own softmax in {{language_name}}, but you'll find the same technique in many GPU programs.
 
 ### Reductions
 
@@ -40,5 +40,5 @@ It replaces every row of `x` with its softmax. The tester uses rows with 8 to 10
 ### Notes
 
 - In a row with 8 numbers, most of the 256 threads have nothing to do, but they still take part in the reductions. What should they contribute to a maximum, and what to a sum?
-- `expf`, `fmaxf` and `INFINITY` are the versions for 32-bit floats. `exp` and `fmax` would compute with 64 bits, which is much slower on most GPUs.
+- `expf` and `fmaxf` always compute with 32-bit floats. Most GPUs are much slower with 64 bits. C++ also has a constant for infinity: `INFINITY`.
 - If you use the same shared array for both reductions, make sure that every thread has read the maximum before anyone overwrites it.

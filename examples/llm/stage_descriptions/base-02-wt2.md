@@ -19,14 +19,14 @@ The models in this challenge use two formats:
 - **`F32`**: a regular 32-bit float, 4 bytes, little-endian.
 - **`BF16`**: a **bfloat16**, 2 bytes, little-endian. It was made for neural networks, which need a large range of numbers but not many digits.
 
-A 32-bit float consists of a sign, an exponent (the size of the number) and a fraction (its digits). A bfloat16 has the same sign and exponent, and simply leaves out the last 16 bits of the fraction:
+A 32-bit float consists of a sign, an exponent (the size of the number) and a fraction (its digits). A bfloat16 has the same sign and exponent, but only the first 7 bits of the fraction:
 
 ```
 F32   s eeeeeeee fffffffffffffffffffffff
 BF16  s eeeeeeee fffffff
 ```
 
-For example, 0.1 becomes 0.10009765625. The opposite direction is exact: every bfloat16 is a valid 32-bit float once the missing bits are filled with zeros.
+For example, the bfloat16 closest to 0.1 is 0.10009765625. The opposite direction is exact: every bfloat16 is a valid 32-bit float once the missing bits are filled with zeros.
 
 ### Tests
 

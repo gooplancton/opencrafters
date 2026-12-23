@@ -42,7 +42,7 @@ $ ./your_program.sh speculative-sample /tmp/.../01-model /tmp/.../02-draft 3 150
 accepted: 1331 of 3000
 ```
 
-Write 1500 random continuations of the prompt, with 2 tokens each. All of them use a temperature of 1 and all tokens. Print one per line. At the end, print how many guesses were accepted, and how many were **checked**. Guesses after a rejected one don't count as checked. In this stage, guess up to K tokens, but never more than are still missing.
+Write 1500 random continuations of the prompt, with 2 tokens each. All of them use a temperature of 1 and all tokens. Print one per line. At the end, print how many guesses were accepted, and how many were **checked**. Guesses after a rejected one don't count as checked. In this stage, guess up to K tokens, but never more than are still missing. If the accepted guesses already complete the text, the target model doesn't add another token.
 
 The tester compares how often each token and each pair of tokens occurs with the probabilities of the target model. With K = 1, it also checks the share of accepted guesses.
 

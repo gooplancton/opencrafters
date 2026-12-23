@@ -32,4 +32,4 @@ museum ticket
 
 - If you're not sure about the version, try the nearest ones too. The timing patterns, which alternate between dark and light in row 6 and column 6, tell you which one is right.
 - The symbols from earlier stages must still work. This method can read them as well, but with random data, something in the symbol can look like a finder pattern. Look for three patterns that fit together, and try other combinations if the result doesn't make sense.
-- Do the error correction extension first if you can: it fixes modules that you read wrong.
+- Your error correction helps here, too: it fixes modules that you read wrong.

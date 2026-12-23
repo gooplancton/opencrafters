@@ -23,4 +23,5 @@ $ printf '2 * -(3 + 1)\n' | ./your_program.sh
 ### Notes
 
 - In a recursive descent parser, handle negation in a `unary` rule that sits between `term` and the rule for numbers and parentheses.
+- `3 - -2` is valid but `1 - - 2` isn't, and only a space makes the difference. A parser that works on a list of tokens can't see spaces: which part of your program can, and how could it tell the parser?
 - Unary minus binds tighter than `*` and `/`: `-2 * 3` is `(-2) * 3`.

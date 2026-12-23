@@ -7,7 +7,7 @@ So far, the scores came from outside. Now the kernel computes them itself, a few
 As in the matrix multiplication, reading from GPU memory is the slow part. All queries need the same keys and values. So the block shares them:
 
 - One block handles 16 queries, one for each thread.
-- It goes through the keys and values in tiles of 16 tokens. The threads load a tile into shared memory together, and wait for each other.
+- It goes through the keys and values in tiles of 16 tokens. The threads load a tile into shared memory together, and wait for each other. This time, each thread loads a whole token: all `d` numbers of its key and of its value.
 - Then each thread computes the scores of its query with the 16 keys of the tile, and adds the 16 values to its running sums, as in the last stage.
 - After waiting again, the block loads the next tile.
 
@@ -39,6 +39,7 @@ The tester uses up to 700 tokens. When the kernels run on the CPU, it also check
 ### Notes
 
 - Every thread of a block has to reach every barrier, even if its own query has nothing to do in this tile, or doesn't exist because `n` isn't a multiple of 16.
+- The size of a shared array has to be a constant too. Make room for the largest `d`.
 - Two loops are inside each other here: over the tiles, and over the tokens in the tile. The mask applies to both.
 - If you want to continue: use `flash_attention` in your model, one call per head, and compare the speed for long texts. This needs a version that also accepts the keys and values from the cache.
 

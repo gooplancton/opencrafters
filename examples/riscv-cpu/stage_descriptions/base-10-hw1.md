@@ -21,7 +21,7 @@ wait: lw   x8, 4(x5)       # x5 = 0x10000000
 
 ### The UART transmitter
 
-If you've built a UART before, reuse your transmitter. If not, it's a small state machine. The line `tx` is 1 when idle, and each byte is sent as 10 bits: a **start bit** (0), the 8 data bits with the **lowest bit first**, and a **stop bit** (1). Each bit lasts `divisor` clock cycles.
+If you've built a UART before, reuse your transmitter. If not, it's a small state machine, and the "UART transmitter" stage of "Build your own UART" explains it in more detail. The line `tx` is 1 when idle, and each byte is sent as 10 bits: a **start bit** (0), the 8 data bits with the **lowest bit first**, and a **stop bit** (1). Each bit lasts `divisor` clock cycles.
 
 A transmitter that's convenient here takes a byte when `valid` and `ready` are both 1, and keeps `ready` at 0 until it has sent the stop bit.
 

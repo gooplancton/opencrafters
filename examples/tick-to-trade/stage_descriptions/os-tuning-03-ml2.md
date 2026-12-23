@@ -4,13 +4,12 @@ In this stage, you'll **lock your memory** so the kernel can never take it away.
 
 Under memory pressure, the kernel may swap your pages out to disk, or drop file-backed pages such as your program's code. Touching them again means a **major page fault**: milliseconds of waiting for the disk, in the middle of a trade.
 
-`mlockall` pins every page of the process in RAM:
+`mlockall` keeps the pages of the whole process in RAM. Its only argument, `flags`, says which ones:
 
-```rust
-unsafe { libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE) };
-```
+- `MCL_CURRENT` locks everything mapped now.
+- `MCL_FUTURE` locks future mappings too (new heap, thread stacks) as soon as they're created.
 
-`MCL_CURRENT` locks everything mapped now. `MCL_FUTURE` locks future mappings too (new heap, thread stacks) as soon as they're created.
+Each flag is a bit, so you can combine them with `|`. Think about which ones your engine needs. If the call fails, it returns -1.
 
 ### Permissions
 

@@ -30,5 +30,6 @@ Then it will run `trade` in 30 markets with a fee of 6, a tick size of 5, and a 
 
 ### Notes
 
+- The position limit is 40.
 - Compare your number of trades with that of the fixed quotes, which ignore the fee. Trading less can be worth more.
 - The larger tick size matters as well: you can't choose your prices as precisely as before.

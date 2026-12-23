@@ -10,6 +10,12 @@ For every order, the exchange answers with a **fill** for the part that traded (
 
 Your **position** in a symbol is the sum of your fills: buys add, sells subtract.
 
+### Messages in a TCP stream
+
+UDP delivers whole packets, but TCP is a stream of bytes that knows nothing about messages. One read can return several of them, for example a fill together with its cancel, or end in the middle of one. So process **every** complete message you've received, and keep the remaining bytes until the rest arrives. The type byte tells you how long each message is.
+
+The very first byte in this stream is the `'A'` that answers your logon.
+
 ### Position limits
 
 `--max-position` caps your exposure per symbol, in both directions. Count your open orders too, because they might fill:

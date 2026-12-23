@@ -27,7 +27,18 @@ The value is always the `value` attribute, and nothing is ever in the stream.
 Uses one PMAP bit:
 
 - bit = 1: the value is in the stream (with the nullable encoding if the field is optional).
-- bit = 0: the value is the `value` attribute. An optional field may have `<default/>` with no value: then bit 0 means null.
+- bit = 0: the value is the `value` attribute. An optional field may have `<default/>` with no `value` attribute: then bit 0 means null. (`value=""` on a string is something else: the value is the empty string.)
+
+### An example
+
+Take a template with a `MsgSeqNum` field (34) without an operator, followed by the two fields above. Here are two messages:
+
+```
+c0 8c 85        PMAP 1000000    template=12 34=5|35=X|264=10
+e0 8c 85 94     PMAP 1100000    template=12 34=5|35=X|264=20
+```
+
+`8c` is the template identifier (12) and `85` is `MsgSeqNum` (5). Only `MarketDepth` uses a PMAP bit, the second one. In the first message it's 0, so the default value is used. In the second one it's 1, and the value is in the stream: `94` is 20.
 
 ### Truncated presence maps
 

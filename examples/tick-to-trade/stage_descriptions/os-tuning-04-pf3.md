@@ -13,8 +13,10 @@ Fast engines do all of that work before trading starts:
 
 ### Tests
 
-After a warm-up, the tester sends 20,000 packets, one every 25µs, and reads your process's minor fault counter (field 10 of `/proc/<pid>/stat`) before and after. To pass, there must be at most 32 new faults.
+After a warm-up, the tester sends 20,000 packets, one every 25µs, and expects an order for each. It reads your process's minor fault counter (field 10 of `/proc/<pid>/stat`) before and after. To pass, there must be at most 32 new faults.
 
 ### Notes
 
+- If your program already removes finished orders, its collections may stop growing during the warm-up, and you may pass right away. Preallocate anyway: a collection that can grow may do so at the worst possible moment.
+- Keep reading packets quickly. If they pile up, the socket's buffer overflows and the kernel drops some, so their orders will be missing.
 - `perf stat -e minor-faults -p <pid>` or `/proc/<pid>/stat` lets you watch the counter yourself.

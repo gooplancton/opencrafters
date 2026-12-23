@@ -1,6 +1,6 @@
 In this stage, you'll run machine code that you wrote yourself, one byte at a time.
 
-The new `jit` command does the same as `run`, but compiles the program instead of interpreting it. For now, programs only return a constant.
+The new `jit` command does the same as `run`, but compiles the program instead of interpreting it. For now, every program is one `const` and a `ret` of the same register, so you don't have to decide yet where the bytecode's registers live.
 
 ### Machine code
 
@@ -21,7 +21,7 @@ The constant is the last 8 bytes of the `mov`, least significant byte first.
 
 **arm64** (result in `x0`)
 
-Every instruction is a 32-bit word, stored least significant byte first. A constant is built from 16-bit pieces:
+Every instruction is a 32-bit word, stored least significant byte first. A constant is built from 16-bit pieces. Below, `imm16` is one piece, `hw` is its position (0 for the lowest 16 bits, 3 for the highest), and `d` is the number of the destination register:
 
 | Word                                     | Instruction                                                       |
 |------------------------------------------|-------------------------------------------------------------------|
@@ -50,7 +50,7 @@ const MAP_PRIVATE: c_int = 0x02;
 const MAP_ANONYMOUS: c_int = 0x20;
 ```
 
-1. Map memory that's **readable and writable**. Pass a null pointer as `addr` to let the system choose the address, and `-1` as `fd` and 0 as `offset`, because no file is involved. `mmap` returns `-1` if it fails.
+1. Map memory that's **readable and writable**. Pass a null pointer as `addr` to let the system choose the address, and `-1` as `fd` and 0 as `offset`, because no file is involved. The `flags` are `MAP_PRIVATE | MAP_ANONYMOUS`. `mmap` returns `-1` if it fails.
 2. Copy your code into it.
 3. On arm64, flush the instruction cache (see below).
 4. Use `mprotect` to make it **readable and executable**. It returns 0 if it worked.
