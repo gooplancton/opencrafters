@@ -8,10 +8,11 @@ import (
 
 // Event is sent to browsers over server-sent events.
 type Event struct {
-	Type       string `json:"type"` // "log", "submission", "repo"
+	Type       string `json:"type"` // "log", "submission", "repo", "review"
 	RepoID     string `json:"repo_id"`
 	Submission any    `json:"submission,omitempty"`
 	Repo       any    `json:"repo,omitempty"`
+	Stage      string `json:"stage,omitempty"` // for "review" events
 
 	// For "log" events: a chunk of output starting at Offset bytes into the log.
 	SubmissionID string `json:"submission_id,omitempty"`

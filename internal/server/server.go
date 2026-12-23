@@ -215,6 +215,10 @@ func (s *Server) routes() (http.Handler, error) {
 	mux.HandleFunc("GET /api/repos/{id}/events", s.handleEvents)
 	mux.HandleFunc("POST /api/repos/{id}/submissions", s.handlePushSubmission)
 	mux.HandleFunc("POST /api/repos/{id}/test-runs", s.handleTestRun)
+	mux.HandleFunc("GET /api/repos/{id}/stages/{stage}/review-context", s.handleReviewContext)
+	mux.HandleFunc("GET /api/repos/{id}/stages/{stage}/review-code", s.handleReviewCode)
+	mux.HandleFunc("GET /api/repos/{id}/stages/{stage}/reviews", s.handleListReviews)
+	mux.HandleFunc("POST /api/repos/{id}/stages/{stage}/reviews", s.handleCreateReview)
 	mux.HandleFunc("GET /api/submissions/{id}/logs", s.handleLogs)
 
 	static, _ := fs.Sub(webFS, "web")

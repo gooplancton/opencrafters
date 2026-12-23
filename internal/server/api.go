@@ -129,6 +129,7 @@ type repoView struct {
 	CloneURL        string               `json:"clone_url"`
 	CloneDir        string               `json:"clone_dir"`
 	Submissions     []*store.Submission  `json:"submissions"`
+	Reviews         map[string]int       `json:"reviews"` // stage -> number of comments in its latest AI review
 }
 
 type courseSummary struct {
@@ -147,6 +148,12 @@ func (s *Server) newRepoView(r *http.Request, repo *store.Repo) repoView {
 	if subs == nil {
 		subs = []*store.Submission{}
 	}
+	reviews := map[string]int{}
+	for _, rev := range s.store.Reviews(repo.ID) { // newest first
+		if _, seen := reviews[rev.Stage]; !seen {
+			reviews[rev.Stage] = len(rev.Comments)
+		}
+	}
 	return repoView{
 		ID:              repo.ID,
 		Course:          cs,
@@ -159,6 +166,7 @@ func (s *Server) newRepoView(r *http.Request, repo *store.Repo) repoView {
 		CloneURL:        s.publicURL(r) + "/git/" + repo.ID + ".git",
 		CloneDir:        "opencrafters-" + repo.CourseSlug + "-" + repo.Language,
 		Submissions:     subs,
+		Reviews:         reviews,
 	}
 }
 
@@ -284,7 +292,7 @@ func (s *Server) handleCreateRepo(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:    time.Now(),
 		CurrentStage: c.Stages[0].Slug,
 	}
-	if err := gitrepo.Create(s.bareDir(repo.ID), starter, s.cfg.Executable); err != nil {
+	if err := gitrepo.Create(s.bareDir(repo.ID), starter, map[string]string{ReviewCommandPath: ReviewCommand}, s.cfg.Executable); err != nil {
 		writeError(w, http.StatusInternalServerError, "creating repository: %v", err)
 		return
 	}

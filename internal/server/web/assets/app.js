@@ -57,9 +57,9 @@ function toast(html, kind = "") {
   setTimeout(() => el.remove(), 5000);
 }
 
-function cmdBlock(lines) {
+function cmdBlock(lines, prompt = "$") {
   const text = lines.join("\n");
-  const html = lines.map((l) => `<span class="prompt">$ </span>${esc(l)}`).join("\n");
+  const html = lines.map((l) => `<span class="prompt">${prompt} </span>${esc(l)}`).join("\n");
   return `<div class="cmd"><pre>${html}</pre><button class="btn btn-sm copy" data-copy="${esc(text)}">Copy</button></div>`;
 }
 
@@ -231,6 +231,7 @@ const routes = [
   [/^\/repos\/([^/]+)\/?$/, repoIndexPage],
   [/^\/repos\/([^/]+)\/setup\/?$/, setupPage],
   [/^\/repos\/([^/]+)\/stages\/([^/]+)\/?$/, stagePage],
+  [/^\/repos\/([^/]+)\/stages\/([^/]+)\/feedback\/?$/, feedbackPage],
 ];
 
 let routeToken = 0;
@@ -457,7 +458,7 @@ const ctx = {
   repo: null,
   course: null,
   events: null,
-  page: null, // { kind: "setup" } | { kind: "stage", slug }
+  page: null, // { kind: "setup" } | { kind: "stage", slug, feedback? }
   log: null,  // { subId, bytes, renderer, pending, loading }
 };
 
@@ -620,6 +621,118 @@ async function stagePage(token, id, slug) {
   document.getElementById("instructions").innerHTML = desc.description_html;
 }
 
+// ---------------------------------------------------------------- AI feedback
+
+async function feedbackPage(token, id, slug) {
+  if (!(await enterRepo(token, id))) return;
+  const stage = ctx.course.stages.find((s) => s.slug === slug);
+  if (!stage) throw new Error(`Stage ${slug} not found`);
+  ctx.page = { kind: "stage", slug, feedback: { shown: null } };
+  ctx.log = null;
+  document.title = `AI feedback · Stage #${stage.number} · ${ctx.course.name}`;
+  renderSidebar();
+  document.getElementById("main").innerHTML = `<div id="stage-head"></div><div id="feedback"><div class="loading">Loading…</div></div>`;
+  renderStageHead();
+  await loadFeedback();
+}
+
+async function loadFeedback() {
+  const page = ctx.page;
+  const stage = viewedStage();
+  if (!page?.feedback || !stage) return;
+  const reviews = ctx.repo.completed_stages[stage.slug] ? await api(`/api/repos/${ctx.repo.id}/stages/${stage.slug}/reviews`) : null;
+  if (ctx.page !== page) return;
+  page.feedback.reviews = reviews;
+  renderFeedback();
+}
+
+const SEVERITY = {
+  important: ["Important", "chip-red"],
+  suggestion: ["Suggestion", "chip-accent"],
+  nit: ["Nit", ""],
+};
+
+function askForReview(stage) {
+  return `
+    ${cmdBlock([`/opencrafters-review ${stage.number}`], "›")}
+    <details class="review-help">
+      <summary>The command isn't there, or you use another AI tool?</summary>
+      <p>Your clone needs the command's file, and repositories made by an older version of OpenCrafters don't have it. Add it from inside your clone:</p>
+      ${cmdBlock(["opencrafters review install"])}
+      <p>With any other AI coding tool, paste this instead:</p>
+      ${cmdBlock([`Run "opencrafters review context ${stage.number}" and follow the instructions it prints.`], "›")}
+    </details>`;
+}
+
+function renderFeedback() {
+  const el = document.getElementById("feedback");
+  const stage = viewedStage();
+  if (!el || !stage || !ctx.page.feedback) return;
+  const { reviews, shown } = ctx.page.feedback;
+
+  if (!reviews) {
+    el.innerHTML = `<div class="card card-pad"><h3 style="margin-top:0">Solve this stage first</h3><p class="muted" style="margin:0">Once its tests pass, you can ask an AI to review your code here.</p></div>`;
+    return;
+  }
+  if (!reviews.length) {
+    el.innerHTML = `
+      <div class="card card-pad">
+        <h3 style="margin-top:0">Get your solution reviewed</h3>
+        <p class="muted" style="margin:0">Your tests pass. An AI can now read what you changed to solve this stage and comment on it, like a colleague reviewing a pull request. Open Claude Code inside your clone and type:</p>
+        ${askForReview(stage)}
+        <div class="listening" style="margin-top:18px"><span class="dot pulse"></span>Waiting for a review…</div>
+      </div>`;
+    return;
+  }
+
+  const rev = reviews.find((r) => r.id === shown) || reviews[0];
+  const label = (r) => `${r.comments.length} comment${r.comments.length === 1 ? "" : "s"} · ${timeAgo(r.created_at)}`;
+  const files = [...new Set(rev.comments.map((c) => c.path))];
+  el.innerHTML = `
+    <div class="card review-summary">
+      <div class="runner-head">
+        <h3>Review</h3>
+        <span class="faint" style="font-size:13px">of commit <code>${esc(rev.commit.slice(0, 7))}</code></span>
+        <span class="spacer"></span>
+        ${reviews.length > 1
+          ? `<select id="review-select" aria-label="Choose a review">${reviews.map((r) => `<option value="${esc(r.id)}" ${r === rev ? "selected" : ""}>${esc(label(r))}</option>`).join("")}</select>`
+          : `<span class="faint" style="font-size:13px">${esc(label(rev))}</span>`}
+      </div>
+      <div class="card-pad"><div class="prose">${rev.summary_html}</div>
+        ${rev.comments.length ? "" : `<div class="listening ok"><span class="dot"></span>Nothing to change.</div>`}
+      </div>
+    </div>
+    ${files.map((path) => `
+      <section class="review-file">
+        <h3><code>${esc(path)}</code></h3>
+        ${rev.comments.filter((c) => c.path === path).sort((a, b) => a.start_line - b.start_line).map(reviewComment).join("")}
+      </section>`).join("")}
+    <div class="card card-pad review-again">
+      <h3 style="margin-top:0">Review again</h3>
+      <p class="muted" style="margin:0">Comments on lines you have edited since are marked “Changed since”. A new review leaves out what you've already fixed.</p>
+      ${askForReview(stage)}
+    </div>`;
+  el.querySelector("#review-select")?.addEventListener("change", (e) => {
+    ctx.page.feedback.shown = e.target.value;
+    renderFeedback();
+  });
+}
+
+function reviewComment(c) {
+  const [label, cls] = SEVERITY[c.severity] || [c.severity, ""];
+  const lines = c.start_line === c.end_line ? `Line ${c.start_line}` : `Lines ${c.start_line}–${c.end_line}`;
+  return `
+    <article class="card review-comment">
+      <div class="review-code"><table>${c.snippet.map((l) => `
+        <tr class="${l.kind === "added" ? "added" : ""} ${l.number >= c.start_line && l.number <= c.end_line ? "target" : ""}"><td class="num">${l.number}</td><td class="mark">${l.kind === "added" ? "+" : ""}</td><td class="text">${esc(l.text)}</td></tr>`).join("")}</table></div>
+      <div class="card-pad">
+        <div class="row"><span class="chip ${cls}">${esc(label)}</span><span class="faint" style="font-size:13px">${lines}</span>${c.changed ? `<span class="chip chip-green">Changed since</span>` : ""}</div>
+        <h4>${c.title_html}</h4>
+        <div class="prose">${c.body_html}</div>
+      </div>
+    </article>`;
+}
+
 function viewedStage() {
   return ctx.page?.kind === "stage" ? ctx.course.stages.find((s) => s.slug === ctx.page.slug) : null;
 }
@@ -633,8 +746,19 @@ function renderStageHead() {
   const next = ctx.course.stages.find((s) => s.number === stage.number + 1);
   const statusChip = { done: `<span class="chip chip-green">✓ Completed</span>`, current: `<span class="chip chip-accent">In progress</span>`, locked: `<span class="chip">Locked</span>` }[st];
 
+  const feedback = !!ctx.page.feedback;
+  const url = `/repos/${esc(ctx.repo.id)}/stages/${esc(stage.slug)}`;
+  const comments = ctx.repo.reviews?.[stage.slug];
+  const tabs = feedback || ctx.repo.completed_stages[stage.slug] ? `
+    <nav class="tabs">
+      <a class="tab ${feedback ? "" : "active"}" href="${url}">Instructions</a>
+      <a class="tab ${feedback ? "active" : ""}" href="${url}/feedback">AI feedback${comments === undefined ? "" : ` <span class="chip">${comments}</span>`}</a>
+    </nav>` : "";
+
   let banner = "";
-  if (st === "done") {
+  if (feedback) {
+    // The feedback page is about the code: no progress banner.
+  } else if (st === "done") {
     banner = `
       <div class="banner">
         <div class="icon">✓</div>
@@ -663,6 +787,7 @@ function renderStageHead() {
       <div class="row"><span class="chip">Stage #${stage.number}</span>${difficultyChip(stage.difficulty)}${ext ? `<span class="chip chip-accent">${esc(ext.name)}</span>` : ""}<span class="spacer"></span>${statusChip}</div>
       <h1>${esc(stage.name)}</h1>
     </div>
+    ${tabs}
     ${banner}`;
 }
 
@@ -814,6 +939,17 @@ function onEvent(ev) {
     return;
   }
 
+  if (ev.type === "review") {
+    const s = ctx.course.stages.find((x) => x.slug === ev.stage);
+    if (s && !(ctx.page?.feedback && ctx.page.slug === s.slug)) {
+      toast(`<b>AI feedback is ready</b><br><a href="/repos/${esc(ctx.repo.id)}/stages/${esc(s.slug)}/feedback">Stage #${s.number}: ${esc(s.name)}</a>`, "ok");
+    } else if (s) {
+      ctx.page.feedback.shown = null; // jump to the new review
+      loadFeedback().catch(() => {});
+    }
+    return;
+  }
+
   if (ev.type === "repo") {
     const wasSetup = ctx.repo.setup_complete;
     ctx.repo = { ...ev.repo, submissions: ctx.repo.submissions, clone_url: ctx.repo.clone_url };
@@ -822,6 +958,7 @@ function onEvent(ev) {
     if (ctx.page?.kind === "stage") {
       renderStageHead();
       renderRunner();
+      loadFeedback().catch(() => {}); // a push can change which comments still apply
     }
   }
 }

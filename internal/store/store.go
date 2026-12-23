@@ -12,6 +12,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"opencrafters/internal/gitrepo"
 )
 
 // Repo is a player's attempt at a course in one language, backed by a bare git repository.
@@ -56,9 +58,35 @@ type Submission struct {
 	FinishedAt *time.Time       `json:"finished_at,omitempty"`
 }
 
+// Review is AI feedback on a player's solution to one stage. It never changes
+// once stored.
+type Review struct {
+	ID        string          `json:"id"`
+	RepoID    string          `json:"repo_id"`
+	Stage     string          `json:"stage"`
+	Commit    string          `json:"commit"` // the code that was reviewed
+	Summary   string          `json:"summary"`
+	Comments  []ReviewComment `json:"comments"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+// ReviewComment is a comment on lines StartLine..EndLine of Path.
+type ReviewComment struct {
+	Path      string `json:"path"`
+	StartLine int    `json:"start_line"`
+	EndLine   int    `json:"end_line"`
+	Severity  string `json:"severity"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	// Snippet is the code around the comment. It is stored so the review stays
+	// readable even if the player rewrites the repository's history.
+	Snippet []gitrepo.Line `json:"snippet"`
+}
+
 type data struct {
 	Repos       map[string]*Repo       `json:"repos"`
 	Submissions map[string]*Submission `json:"submissions"`
+	Reviews     map[string]*Review     `json:"reviews,omitempty"`
 }
 
 // Store is safe for concurrent use. Returned values are copies.
@@ -87,6 +115,9 @@ func Open(dir string) (*Store, error) {
 	}
 	if s.data.Submissions == nil {
 		s.data.Submissions = map[string]*Submission{}
+	}
+	if s.data.Reviews == nil {
+		s.data.Reviews = map[string]*Review{}
 	}
 	// Runs interrupted by a server restart will never finish.
 	for _, sub := range s.data.Submissions {
@@ -186,7 +217,7 @@ func (s *Store) UpdateRepo(id string, fn func(*Repo)) (*Repo, error) {
 	return copyRepo(r), s.saveLocked()
 }
 
-// DeleteRepo removes a repo, its submissions and their logs.
+// DeleteRepo removes a repo, its reviews, its submissions and their logs.
 func (s *Store) DeleteRepo(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -195,6 +226,11 @@ func (s *Store) DeleteRepo(id string) error {
 		if sub.RepoID == id {
 			delete(s.data.Submissions, sid)
 			_ = os.Remove(s.LogPath(sid))
+		}
+	}
+	for rid, rev := range s.data.Reviews {
+		if rev.RepoID == id {
+			delete(s.data.Reviews, rid)
 		}
 	}
 	return s.saveLocked()
@@ -242,5 +278,31 @@ func (s *Store) Submissions(repoID string, limit int) []*Submission {
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
 	}
+	return out
+}
+
+func (s *Store) CreateReview(rev *Review) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.data.Repos[rev.RepoID]; !ok {
+		return fmt.Errorf("repo %s not found", rev.RepoID)
+	}
+	c := *rev
+	s.data.Reviews[rev.ID] = &c
+	return s.saveLocked()
+}
+
+// Reviews lists a repo's reviews, newest first.
+func (s *Store) Reviews(repoID string) []*Review {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []*Review
+	for _, rev := range s.data.Reviews {
+		if rev.RepoID == repoID {
+			c := *rev
+			out = append(out, &c)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
 	return out
 }

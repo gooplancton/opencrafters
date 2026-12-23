@@ -39,8 +39,9 @@ func git(dir string, args ...string) (string, error) {
 }
 
 // Create initialises a bare repository at bareDir whose first commit holds the
-// contents of starterDir, and installs the post-receive hook.
-func Create(bareDir, starterDir, executable string) error {
+// contents of starterDir plus extra (path -> content, for files the starter
+// doesn't have), and installs the post-receive hook.
+func Create(bareDir, starterDir string, extra map[string]string, executable string) error {
 	if _, err := os.Stat(bareDir); err == nil {
 		return fmt.Errorf("%s already exists", bareDir)
 	}
@@ -58,6 +59,18 @@ func Create(bareDir, starterDir, executable string) error {
 	defer os.RemoveAll(work)
 	if err := copyTree(starterDir, work); err != nil {
 		return err
+	}
+	for rel, content := range extra {
+		path := filepath.Join(work, rel)
+		if _, err := os.Lstat(path); err == nil {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			return err
+		}
 	}
 	steps := [][]string{
 		{"init", "--quiet", "--initial-branch=" + DefaultBranch},

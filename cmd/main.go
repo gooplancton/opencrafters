@@ -25,7 +25,7 @@ results back to your terminal and the browser.`,
 }
 
 func main() {
-	rootCmd.AddCommand(serveCmd, testCmd, submitCmd, hookCmd, courseCmd)
+	rootCmd.AddCommand(serveCmd, testCmd, submitCmd, reviewCmd, hookCmd, courseCmd)
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)

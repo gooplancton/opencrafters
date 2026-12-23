@@ -194,6 +194,7 @@ func (s *Server) footer(c *course.Course, repo *store.Repo, current *course.Stag
 		} else {
 			fmt.Fprintf(out, "%sYou've completed every stage of %s!%s\n", ansiGreen, c.Name, ansiReset)
 		}
+		fmt.Fprintf(out, "Want feedback on this stage's code? Run %s/opencrafters-review %d%s in Claude Code.\n", ansiBold, current.Number, ansiReset)
 	case store.StatusFailed:
 		fmt.Fprintf(out, "%s%sTest failed.%s Check the logs above for details.\n\n", ansiBold, ansiRed, ansiReset)
 		fmt.Fprintf(out, "Stage instructions: %s\n", stageURL)

@@ -28,6 +28,19 @@ func MarkdownToHTML(src string) string {
 	return buf.String()
 }
 
+// untrustedMD drops raw HTML and javascript: links, unlike md.
+var untrustedMD = goldmark.New(goldmark.WithExtensions(extension.GFM))
+
+// UntrustedMarkdownToHTML renders markdown that no course author wrote, such
+// as AI feedback. Raw HTML in it is left out.
+func UntrustedMarkdownToHTML(src string) string {
+	var buf bytes.Buffer
+	if err := untrustedMD.Convert([]byte(src), &buf); err != nil {
+		return ""
+	}
+	return buf.String()
+}
+
 // TemplateContext is the mustache context used for stage descriptions and
 // starter templates.
 func (c *Course) TemplateContext(lang string) map[string]any {

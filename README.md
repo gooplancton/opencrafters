@@ -84,6 +84,21 @@ Put the `opencrafters` binary on your `PATH` to use the helper commands from ins
 | `opencrafters test` | Tests your working tree, uncommitted changes included, against the current stage. Nothing is recorded. Add `--previous` to also run earlier stages. |
 | `opencrafters submit` | Commits all changes and pushes them, which runs the tests and advances your progress. |
 
+### AI feedback
+
+Once a stage passes, you can have your solution reviewed like a pull request. Open [Claude Code](https://claude.com/claude-code) inside your repository and type:
+
+```
+/opencrafters-review      # the last stage you completed
+/opencrafters-review 3    # or a particular one
+```
+
+It reads the code you wrote for that stage and posts its comments to the stage's **AI feedback** tab, next to the lines they are about. If you later change those lines, the comment is marked as changed. The review never edits your code or affects your progress.
+
+The review runs in your own Claude Code, so OpenCrafters needs no API key, and your code goes only where your AI tool sends it. To use a different tool, ask it to run `opencrafters review context` and follow the instructions it prints. The `opencrafters` binary must be on your `PATH`.
+
+New repositories come with the command. To add it to one created before this feature, run `opencrafters review install` inside it, or `opencrafters review install --global` to have it in every repository.
+
 ## Commands
 
 ```
@@ -92,6 +107,12 @@ opencrafters serve [course-dir|git-url...]
                                         git URLs and owner/repo are installed or updated first
 opencrafters test [--previous]          test your working tree without submitting
 opencrafters submit                     commit and push
+
+opencrafters review install [--global]  add the /opencrafters-review command
+opencrafters review context [stage]     print what an AI needs to review a stage
+opencrafters review code <stage> <path> print a file as it was when you solved the stage
+opencrafters review submit <stage> <file>
+                                        post a review written as JSON
 
 opencrafters course check               check a course for missing pieces
 opencrafters course compile [lang]      compile starter_templates/ into compiled_starters/
@@ -125,7 +146,7 @@ Tests run natively on your machine (unless the course asks for Docker, see below
  browser ──HTTP/SSE──┐
                      ▼
              opencrafters serve ──── ~/.opencrafters/
-              │      ▲                ├── state.json      repos, progress, submissions
+              │      ▲                ├── state.json      repos, progress, submissions, reviews
   git push ──▶│      │                ├── repos/<id>.git  bare repositories
   (smart HTTP)│      │ POST commit    ├── logs/<id>.log   test logs
               ▼      │                ├── testers/<slug>  fetched testers

@@ -35,11 +35,13 @@ Courses can opt into Docker with `opencrafters.yml` (`runner: docker`, plus allo
 
 **`internal/install`**: installs courses from a git URL, GitHub `owner/repo` or local path into `$OPENCRAFTERS_HOME/courses` (clone, or `git pull --ff-only` if already installed from the same URL; local paths are symlinked) and fetches a missing tester. Used by `serve`, `course add` and `POST /api/courses` (the catalog's "Add a challenge" form).
 
-**`internal/store`**: JSON persistence in `$OPENCRAFTERS_HOME/state.json` (repos, progress, submissions) plus `logs/<submission>.log`.
+**`internal/store`**: JSON persistence in `$OPENCRAFTERS_HOME/state.json` (repos, progress, submissions, AI reviews) plus `logs/<submission>.log`.
 
 **`internal/gitrepo`**: creates bare repos from starter code, installs the `post-receive` hook (which calls `opencrafters hook post-receive`), exports commits, and serves repos through `git http-backend` (CGI) with per-write flushing so hook output streams to the pusher.
 
 **`internal/server`**: HTTP server. `api.go` has the JSON API, `runner.go` runs submissions (per-repo lock, log fan-out to file + HTTP stream + SSE, progression), `events.go` is the SSE hub. The web UI is a no-build vanilla JS SPA in `web/` embedded with `go:embed`; `app.js` handles routing, live logs (byte offsets keep SSE chunks and fetched logs in sync) and ANSI rendering, including three private OSC sequences testers can emit: 7777 (base64 JSON waveform, drawn as SVG by `renderWaveform`), 7779 (base64 JSON with PNG pictures, shown side by side by `renderImages`) and 7778 hide/show (terminal-only text).
+
+**AI feedback** (`internal/server/review.go`, `internal/gitrepo/diff.go`, `cmd/review.go`): the player's own AI tool reviews a completed stage. New repos contain `.claude/commands/opencrafters-review.md` (from `review_command.md`), which only tells Claude Code to run `opencrafters review context`; that prints `review_guide.md` filled in by the server, so guidance changes reach existing clones. The reviewed code is the latest passing push for the stage, compared with the last passing push of an earlier stage. `review submit` posts a JSON file (a file because Claude Code won't pre-approve JSON inside a shell command). Comments are validated against the reviewed commit and stored with their code snippet. Render them with `course.UntrustedMarkdownToHTML`, never `MarkdownToHTML`.
 
 **`cmd/`**: cobra commands. `serve` writes `$OPENCRAFTERS_HOME/server.json` so the git hook and `opencrafters test` can find the server. `test` derives the server and repo id from the `origin` remote URL (`http://host/git/<id>.git`) and uploads a tarball of the working tree.
 
