@@ -4,6 +4,7 @@ mod model;
 mod sample;
 mod speculate;
 mod tokenizer;
+mod watermark;
 mod weights;
 
 use std::io::Write;
@@ -33,6 +34,26 @@ fn print_rows(x: &[f32], size: usize) {
     for row in x.chunks(size) {
         println!("{}", join(&row.iter().map(|v| format!("{v:.4}")).collect::<Vec<_>>()));
     }
+}
+
+/// Writes a text after the prompt. `choose` gets the text so far and the logits.
+fn generate(model: &Model, tokenizer: &Tokenizer, count: usize, prompt: &str, choose: impl Fn(&[u32], &[f32]) -> u32) {
+    let mut cache = Cache::new(model);
+    let mut ids = vec![tokenizer.special.bos];
+    ids.extend(tokenizer.encode(prompt));
+    for _ in 0..count {
+        if ids.len() > model.context {
+            break;
+        }
+        let token = choose(&ids, &model.next(&ids[cache.length..], &mut cache));
+        if tokenizer.stops(token) {
+            break;
+        }
+        ids.push(token);
+        std::io::stdout().write_all(&tokenizer.decode(&[token])).unwrap();
+        std::io::stdout().flush().unwrap();
+    }
+    println!();
 }
 
 fn main() {
@@ -117,22 +138,37 @@ fn main() {
         }
         "generate" => {
             let (model, tokenizer) = (Model::open(directory, gpu), Tokenizer::open(directory));
-            let mut cache = Cache::new(&model);
-            let mut ids = vec![tokenizer.special.bos];
-            ids.extend(tokenizer.encode(&rest[1]));
-            for _ in 0..rest[0].parse().unwrap() {
-                if ids.len() > model.context {
-                    break;
-                }
-                let token = best(&model.next(&ids[cache.length..], &mut cache));
-                if tokenizer.stops(token) {
-                    break;
-                }
-                ids.push(token);
-                std::io::stdout().write_all(&tokenizer.decode(&[token])).unwrap();
-                std::io::stdout().flush().unwrap();
+            generate(&model, &tokenizer, rest[0].parse().unwrap(), &rest[1], |_, logits| best(logits));
+        }
+        "secret" => {
+            let previous: Vec<u32> = rest[0].split(',').map(|v| v.parse().unwrap()).collect();
+            let secrets = watermark::Secrets::new(args[1].parse().unwrap(), &previous);
+            for token in numbers(&rest[1..]) {
+                let u = secrets.of(token);
+                println!("{u:.6} {}", if watermark::is_green(u) { "green" } else { "red" });
             }
-            println!();
+        }
+        "watermark" => {
+            let (model, tokenizer) = (Model::open(directory, gpu), Tokenizer::open(directory));
+            let (key, bonus) = (rest[0].parse().unwrap(), rest[1].parse().unwrap());
+            let choose = |text: &[u32], logits: &[f32]| watermark::choose_green(key, bonus, text, logits);
+            generate(&model, &tokenizer, rest[2].parse().unwrap(), &rest[3], choose);
+        }
+        "invisible" => {
+            let (model, tokenizer) = (Model::open(directory, gpu), Tokenizer::open(directory));
+            let (key, temperature, top_k) = (rest[0].parse().unwrap(), rest[1].parse().unwrap(), rest[2].parse().unwrap());
+            let choose = |text: &[u32], logits: &[f32]| watermark::choose_invisible(key, &probabilities(logits, temperature, top_k), text);
+            generate(&model, &tokenizer, rest[3].parse().unwrap(), &rest[4], choose);
+        }
+        "detect" => {
+            let secrets = watermark::of_text(rest[0].parse().unwrap(), &Tokenizer::open(directory).encode(&rest[1]), 1);
+            let (n, green) = (secrets.len() as f64, secrets.iter().filter(|u| watermark::is_green(**u)).count());
+            println!("green: {green} of {n}\nz: {:.2}", (green as f64 - n / 2.0) / (n.sqrt() / 2.0));
+        }
+        "detect-invisible" => {
+            let secrets = watermark::of_text(rest[0].parse().unwrap(), &Tokenizer::open(directory).encode(&rest[1]), 4);
+            let (n, points) = (secrets.len() as f64, secrets.iter().map(|u| -(1.0 - u).ln()).sum::<f64>());
+            println!("tokens: {n}\npoints: {points:.2}\nz: {:.2}", (points - n) / n.sqrt());
         }
         "loss" => {
             let (model, tokenizer) = (Model::open(directory, gpu), Tokenizer::open(directory));

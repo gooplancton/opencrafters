@@ -275,15 +275,21 @@ class Model:
 # ------------------------------------------------------------------ generating
 
 
-def generate(model, cache, ids, count, stop):
-    """Yields up to count tokens, and stops at a stop token."""
+def best(text, logits):
+    return int(logits.argmax())
+
+
+def generate(model, cache, prompt, count, stop, choose=best):
+    """Yields up to count tokens, and stops at a stop token. choose() gets the text so far and the logits."""
+    text, ids = list(prompt), prompt
     for _ in range(count):
         if cache.length + len(ids) > model.context:
             return
-        token = int(model.logits(ids, cache)[0].argmax())
+        token = choose(text, model.logits(ids, cache)[0])
         if token in stop:
             return
         yield token
+        text.append(token)
         ids = [token]
 
 
@@ -358,6 +364,56 @@ def speculative_sample(model, draft, prompt, k, count, state):
         p = probabilities(model.logits([token], cache)[0], 1.0)
         q = probabilities(draft.logits([token], draft_cache)[0], 1.0)
     return out
+
+
+# ------------------------------------------------------------------ watermarks
+
+
+def mix(x):
+    """Scrambles 64-bit integers. np.uint64 drops the bits that don't fit."""
+    with np.errstate(over="ignore"):
+        x = x + np.uint64(0x9E3779B97F4A7C15)
+        x = (x ^ (x >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        x = (x ^ (x >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        return x ^ (x >> np.uint64(31))
+
+
+def secret(key, previous, tokens):
+    """A number from 0 up to 1 for each of the tokens."""
+    with np.errstate(over="ignore"):
+        h = mix(np.uint64(key))
+        for token in previous:
+            h = mix(h + np.uint64(token))
+        return (mix(h + np.array(tokens, dtype=np.uint64)) >> np.uint64(11)) / 2.0**53
+
+
+def is_green(u):
+    return u < 0.5
+
+
+def green_choice(key, bonus):
+    def choose(text, logits):
+        u = secret(key, text[-1:], np.arange(len(logits)))
+        return int((logits + bonus * is_green(u)).argmax())
+
+    return choose
+
+
+def invisible_choice(key, temperature, top_k):
+    def choose(text, logits):
+        p = probabilities(logits, temperature, top_k)
+        allowed = np.flatnonzero(p)
+        # The logarithm of u ** (1 / p), which is in the same order.
+        scores = np.log(secret(key, text[-4:], allowed)) / p[allowed]
+        return int(allowed[scores.argmax()])
+
+    return choose
+
+
+def secrets_of_text(key, ids, before):
+    """The secret number of every token, without repetitions."""
+    groups = {tuple(ids[i - before : i + 1]) for i in range(before, len(ids))}
+    return np.array([secret(key, group[:-1], group[-1:])[0] for group in sorted(groups)])
 
 
 # -------------------------------------------------------------------- the chat
@@ -550,6 +606,28 @@ def main():
         for token in generate(model, Cache(model), prompt, int(args[0]), tokenizer.stop):
             write(tokenizer.decode([token]))
         write(b"\n")
+    elif command == "secret":
+        for u in secret(int(directory), numbers(args[0].split(",")), numbers(args[1:])):
+            print(f"{u:.6f}", "green" if is_green(u) else "red")
+    elif command in ("watermark", "invisible"):
+        model, tokenizer = Model(directory, gpu), Tokenizer(directory)
+        *options, count, text = args
+        if command == "watermark":
+            choose = green_choice(int(options[0]), float(options[1]))
+        else:
+            choose = invisible_choice(int(options[0]), float(options[1]), int(options[2]))
+        prompt = [tokenizer.special["<|bos|>"], *tokenizer.encode(text)]
+        for token in generate(model, Cache(model), prompt, int(count), tokenizer.stop, choose):
+            write(tokenizer.decode([token]))
+        write(b"\n")
+    elif command == "detect":
+        u = secrets_of_text(int(args[0]), Tokenizer(directory).encode(args[1]), 1)
+        n, green = len(u), int(is_green(u).sum())
+        print(f"green: {green} of {n}\nz: {(green - n / 2) / (n**0.5 / 2):.2f}")
+    elif command == "detect-invisible":
+        u = secrets_of_text(int(args[0]), Tokenizer(directory).encode(args[1]), 4)
+        n, points = len(u), -np.log(1 - u).sum()
+        print(f"tokens: {n}\npoints: {points:.2f}\nz: {(points - n) / n**0.5:.2f}")
     elif command == "loss":
         model, tokenizer = Model(directory), Tokenizer(directory)
         ids = [tokenizer.special["<|bos|>"], *tokenizer.encode(args[0])]

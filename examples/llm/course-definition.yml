@@ -9,7 +9,7 @@ description_md: |-
   Karpathy's small ChatGPT clone.
 
   Along the way you'll learn about tokenizers, attention, KV caches, sampling and tool use.
-  Extensions cover speculative decoding, quantization and GPU programming in CUDA.
+  Extensions cover watermarks, speculative decoding, quantization and GPU programming in CUDA.
 
 # Keep this under 70 characters
 short_description_md: |-
@@ -27,6 +27,15 @@ marketing:
   sample_extension_idea_description: "An LLM that learns: gradients, an optimizer and a small text to train on"
 
 extensions:
+  - slug: "watermark"
+    name: "Watermarks"
+    description_markdown: |
+      In this challenge extension you'll hide a secret signature in everything your model writes.
+      Readers can't see it, but you can prove that a text came from your model.
+
+      Along the way you'll learn about hash functions, z-scores, and how to choose tokens with a
+      secret rule without changing the odds of any word.
+
   - slug: "speculative"
     name: "Speculative decoding"
     description_markdown: |
@@ -188,6 +197,42 @@ stages:
     difficulty: medium
     marketing_md: |-
       In this stage, you'll run the real thing: a model with 561 million weights that answers your questions.
+
+  # --- Watermarks ---
+  - slug: "wm1"
+    name: "A secret number for every token"
+    difficulty: easy
+    primary_extension_slug: "watermark"
+    marketing_md: |-
+      In this stage, you'll use a hash function and a secret key to give every token a color.
+
+  - slug: "wm2"
+    name: "Write with a watermark"
+    difficulty: easy
+    primary_extension_slug: "watermark"
+    marketing_md: |-
+      In this stage, your model will prefer green words, without anyone noticing.
+
+  - slug: "wm3"
+    name: "Find the watermark"
+    difficulty: medium
+    primary_extension_slug: "watermark"
+    marketing_md: |-
+      In this stage, you'll prove that a text came from your model, without the model.
+
+  - slug: "wm4"
+    name: "A watermark without a trace"
+    difficulty: hard
+    primary_extension_slug: "watermark"
+    marketing_md: |-
+      In this stage, you'll hide the watermark in the randomness, so that no word is favored.
+
+  - slug: "wm5"
+    name: "Find the invisible watermark"
+    difficulty: medium
+    primary_extension_slug: "watermark"
+    marketing_md: |-
+      In this stage, you'll detect a watermark that doesn't change the frequency of any word.
 
   # --- Speculative decoding ---
   - slug: "ck1"

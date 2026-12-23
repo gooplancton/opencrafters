@@ -195,6 +195,28 @@ class Model:
         return out, gap
 
 
+# ------------------------------------------------------------------ watermarks
+
+def mix(x):
+    x = (x + 0x9E3779B97F4A7C15) % 2**64
+    x = (x ^ x >> 30) * 0xBF58476D1CE4E5B9 % 2**64
+    x = (x ^ x >> 27) * 0x94D049BB133111EB % 2**64
+    return x ^ x >> 31
+
+
+def secret(key, previous, token):
+    h = mix(key)
+    for t in (*previous, token):
+        h = mix((h + t) % 2**64)
+    return (h >> 11) / 2**53
+
+
+def text_secrets(key, ids, before, repeats=False):
+    """The secret number of every token with `before` tokens in front of it. Repetitions count once."""
+    groups = [tuple(ids[i - before:i + 1]) for i in range(before, len(ids))]
+    return np.array([secret(key, g[:-1], g[-1]) for g in (groups if repeats else dict.fromkeys(groups))])
+
+
 # ---------------------------------------------------------------- the tokenizer
 
 import unicodedata  # noqa: E402

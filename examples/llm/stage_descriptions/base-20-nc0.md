@@ -50,4 +50,4 @@ Each conversation may take up to 100 seconds, including loading the model.
 - This stage also runs as a check when you push later stages, so keep the model.
 - Be creative: ask for a poem, or combine `chat` with the sampling from earlier.
 
-From here you can continue in any direction: speculative decoding makes the model faster, quantization makes it smaller, and the last two extensions bring it to the GPU.
+From here you can continue in any direction: watermarks hide a signature in what the model writes, speculative decoding makes the model faster, quantization makes it smaller, and the last two extensions bring it to the GPU.

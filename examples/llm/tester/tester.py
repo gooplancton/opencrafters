@@ -15,6 +15,7 @@ import json
 import math
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -756,6 +757,212 @@ def test_nc0(h):
         h.log.success(f"✓ The replies match ({result.seconds:.1f} s)")
 
 
+# ------------------------------------------------------------------- watermarks
+
+def color(u):
+    return "green" if u < 0.5 else "red"
+
+
+def random_key(h):
+    return h.rng.randrange(2**63, 2**64)
+
+
+def test_wm1(h):
+    for key, before, count in ((0, 1, 1), (h.rng.randrange(1000), 1, 4), (random_key(h), 1, 6), (random_key(h), 4, 6)):
+        previous = [h.rng.randrange(65536) for _ in range(before)]
+        tokens = [h.rng.randrange(65536) for _ in range(count)]
+        x, steps = nano.mix(key), [f"  mix(key) = {nano.mix(key):#018x}"]
+        for t in (*previous, tokens[0]):
+            x = nano.mix((x + t) % 2**64)
+            steps.append(f"  mix(h + {t}) = {x:#018x}")
+        steps = "These are the values of h for the first token:\n" + "\n".join(steps)
+        result = h.run("secret", key, ",".join(map(str, previous)), *tokens)
+        lines = result.stdout.decode("utf-8", "replace").splitlines()
+        if len(lines) != count:
+            raise TestFailed(f"Expected {count} line{'s' * (count != 1)}, one for each token, got {len(lines)}", steps)
+        for line, token in zip(lines, tokens):
+            u, parts = nano.secret(key, previous, token), line.split()
+            try:
+                right = len(parts) == 2 and abs(float(parts[0]) - u) < 1e-4 and parts[1] == color(u)
+            except ValueError:
+                right = False
+            if not right:
+                raise TestFailed(f"The line for token {token} is wrong.\nExpected: {u:.6f} {color(u)}\nReceived: {short(line)}", steps)
+        h.log.success(f"✓ {count} secret number{'s' * (count != 1)} and color{'s' * (count != 1)} match")
+
+
+def write_with(m, prompt, count, stop, choose):
+    """choose(text, logits) returns (token, how clearly it won). Returns (tokens, smallest margin)."""
+    cache, text, ids, margin = Cache(m.config.layers), list(prompt), list(prompt), math.inf
+    while len(text) < len(prompt) + count:
+        token, clear = choose(text, m.logits(ids, cache))
+        margin = min(margin, clear)
+        if token in stop:
+            break
+        text.append(token)
+        ids = [token]
+    return text[len(prompt):], margin
+
+
+def winner(scores, relative=False):
+    second, best = np.partition(scores, -2)[-2:]
+    return int(scores.argmax()), (best - second) / (abs(best) if relative else 1)
+
+
+def green_choice(key, bonus, before=1, sign=1):
+    def choose(text, y):
+        green = np.array([nano.secret(key, text[-before:] if before else [], t) < 0.5 for t in range(len(y))])
+        return winner(y + sign * bonus * green)
+    return choose
+
+
+def invisible_choice(key, temperature, top_k, before=4, power=True):
+    def choose(text, y):
+        p = distribution(y, temperature, top_k)
+        logs = np.log([nano.secret(key, text[-before:], t) for t in range(len(y))])
+        with np.errstate(divide="ignore"):
+            return winner(logs / p if power else logs + np.log(p), relative=True)
+    return choose
+
+
+def expect_choices(h, result, tokenizer, prompt, out, mistakes):
+    got = result.stdout.rstrip(b"\n")
+    hint = next((text for text, wrong in mistakes if wrong != out and got == tokenizer.decode_bytes(wrong)), None)
+    h.expect_text(result, tokenizer.decode_bytes(out), (f"That's the text you get {hint}.\n" if hint else "") + ids_note(tokenizer, prompt, out))
+
+
+def clear_case(h, count, choice, limit):
+    """A model whose choices are clear, so rounding can't change them. choice() makes a new rule each time."""
+    for _ in range(60):
+        directory, m, tokenizer = h.small(h.rng.choice([1, 2]))
+        text = h.rng.choice(("The capital of", "Once upon a time", "1 + 1 =", "Hello", "In the year 1999,"))
+        prompt, options = [tokenizer.special["<|bos|>"], *tokenizer.encode(text)], choice()
+        out, margin = write_with(m, prompt, count, tokenizer.stop, options[-1])
+        if margin > limit and len(out) == count and out != m.greedy(prompt, count, tokenizer.stop)[0]:
+            return directory, m, tokenizer, text, prompt, out, options
+        shutil.rmtree(directory)
+    raise TestFailed("The tester couldn't make a suitable model. Please run it again")
+
+
+def test_wm2(h):
+    for bonus, count in ((2.0, 12), (0.5, 20), (h.rng.choice([1.0, 1.5, 3.0]), 25)):
+        def choice():
+            key = random_key(h)
+            return key, green_choice(key, bonus)
+        directory, m, tokenizer, text, prompt, out, (key, _) = clear_case(h, count, choice, 5e-4)
+        other = lambda rule: write_with(m, prompt, count, tokenizer.stop, rule)[0]  # noqa: E731
+        expect_choices(h, h.run("watermark", directory, key, bonus, count, text), tokenizer, prompt, out, [
+            ("without the bonus", m.greedy(prompt, count, tokenizer.stop)[0]),
+            ("if the red tokens get the bonus", other(green_choice(key, -bonus))),
+            ("if the color depends only on the token, and not on the previous one", other(green_choice(key, bonus, before=0))),
+            ("if the color depends on the last 4 tokens instead of one", other(green_choice(key, bonus, before=4)))])
+
+
+def plain_words(tokenizer):
+    """Tokens like " the". A text made of them always splits into the same tokens again."""
+    return [i for i, t in enumerate(tokenizer.tokens) if len(t) > 2 and t[:1] == b" " and t[1:].isalpha() and t.isascii()]
+
+
+def written_text(h, tokenizer, count, choose):
+    """Random words, each chosen from 12 possible ones."""
+    words, ids = plain_words(tokenizer), []
+    while len(ids) < count:
+        options = h.rng.sample(words, 12)
+        ids.append(choose(ids, options))
+    return tokenizer.decode_bytes(ids).decode()
+
+
+def tokenizer_only(h):
+    tokenizer, directory = h.tokenizer(4096), h.path("tokenizer")
+    os.makedirs(directory)
+    tokenizer.save(directory)
+    return tokenizer, directory
+
+
+def sample_texts(h, tokenizer, key, choose):
+    """(description, text) pairs. choose(key) returns a rule for written_text."""
+    without = lambda ids, options: options[0]  # noqa: E731
+    marked = written_text(h, tokenizer, 90, choose(key))
+    edited = marked.split(" ")
+    for i in h.rng.sample(range(1, len(edited)), 15):
+        edited[i] = h.rng.choice(["water", "Hello", "seven", "it's", "naïve", "(maybe)"])
+    line = written_text(h, tokenizer, 9, choose(key))
+    return [("a text with the watermark", marked), ("a text without a watermark", written_text(h, tokenizer, 70, without)),
+            ("a text with a different key", written_text(h, tokenizer, 80, choose(random_key(h)))), ("the first text, after someone replaced 15 words", " ".join(edited)),
+            ("a song that repeats the same line 8 times", line * 8), ("a short text with punctuation", h.rng.choice(SENTENCES[:4]) + " " + h.rng.choice(SENTENCES[9:10]))]
+
+
+def expect_report(h, result, names, expected, mistakes, note):
+    """Lines like "z: 4.93". expected and mistakes: lists of numbers."""
+    text = result.stdout.decode("utf-8", "replace")
+    pattern = r"\s*\n".join(names) + r"\s*"
+    match = re.fullmatch(pattern.replace("#", r"(-?\d+(?:\.\d+)?)"), text)
+    values = iter(expected)
+    layout = re.sub("#", lambda _: f"{v:.2f}" if isinstance(v := next(values), float) else str(v), "\n".join(names))
+    if not match:
+        raise TestFailed(f"Expected the output to look like this:\n{layout}\nReceived:\n{short(text)}")
+    got = [float(v) for v in match.groups()]
+    close = lambda numbers: all(abs(a - b) <= 0.011 for a, b in zip(got, numbers))  # noqa: E731
+    if not close(expected):
+        hint = next((f"These are the numbers you get {m}.\n" for m, wrong in mistakes if close(wrong)), "")
+        raise TestFailed(f"Expected:\n{layout}\nReceived:\n{text.rstrip()}", hint + note)
+    h.log.success("✓ " + layout.replace("\n", ", "))
+
+
+def z_green(u):
+    return [int((u < 0.5).sum()), len(u), (float((u < 0.5).sum()) - len(u) / 2) / (math.sqrt(len(u)) / 2)]
+
+
+def test_wm3(h):
+    key = random_key(h)
+    tokenizer, directory = tokenizer_only(h)
+
+    def choose(k):
+        return lambda ids, options: next((t for t in options[:3] if ids and nano.secret(k, ids[-1:], t) < 0.5), options[0])
+    for what, text in sample_texts(h, tokenizer, key, choose):
+        h.log.info(f"Checking {what}")
+        ids = tokenizer.encode(text)
+        expect_report(h, h.run("detect", directory, key, text), ["green: # of #", "z: #"], z_green(nano.text_secrets(key, ids, 1)), [
+            ("if you count repeated pairs every time", z_green(nano.text_secrets(key, ids, 1, repeats=True))),
+            ("if you count every different token once, instead of every different pair", z_green(np.array([nano.secret(key, [a], b) for a, b in {b: (a, b) for a, b in reversed(list(zip(ids, ids[1:])))}.values()]))),
+            ("if you count the red ones", z_green(1 - nano.text_secrets(key, ids, 1) - 1e-17))], "The text has these tokens: " + short(" ".join(map(str, ids))))
+
+
+def test_wm4(h):
+    for temperature, top_k, count in ((1.0, 0, 12), (0.8, 50, 20), (1.3, h.rng.randint(4, 8), 25)):
+        def choice():
+            key = random_key(h)
+            return key, invisible_choice(key, temperature, top_k)
+        directory, m, tokenizer, text, prompt, out, (key, _) = clear_case(h, count, choice, 5e-3)
+        other = lambda rule: write_with(m, prompt, count, tokenizer.stop, rule)[0]  # noqa: E731
+        expect_choices(h, h.run("invisible", directory, key, temperature, top_k, count, text), tokenizer, prompt, out, [
+            ("without the secret numbers", m.greedy(prompt, count, tokenizer.stop)[0]),
+            ("if the secret numbers depend on only one previous token", other(invisible_choice(key, temperature, top_k, before=1))),
+            ("if you ignore the temperature and k", other(invisible_choice(key, 1.0, 0))),
+            ("if you ignore k", other(invisible_choice(key, temperature, 0))),
+            ("if you multiply u with p", other(invisible_choice(key, temperature, top_k, power=False)))])
+
+
+def z_points(u):
+    points = float(-np.log(1 - u).sum())
+    return [len(u), points, (points - len(u)) / math.sqrt(len(u))]
+
+
+def test_wm5(h):
+    key = random_key(h)
+    tokenizer, directory = tokenizer_only(h)
+
+    def choose(k):
+        return lambda ids, options: max(options[:4], key=lambda t: nano.secret(k, ids[-4:], t))
+    for what, text in sample_texts(h, tokenizer, key, choose):
+        h.log.info(f"Checking {what}")
+        ids = tokenizer.encode(text)
+        expect_report(h, h.run("detect-invisible", directory, key, text), ["tokens: #", "points: #", "z: #"], z_points(nano.text_secrets(key, ids, 4)), [
+            ("if you count repetitions every time", z_points(nano.text_secrets(key, ids, 4, repeats=True))),
+            ("with one previous token instead of 4", z_points(nano.text_secrets(key, ids, 1))),
+            ("with -ln(u)", z_points(1 - nano.text_secrets(key, ids, 4)))], "The text has these tokens: " + short(" ".join(map(str, ids))))
+
+
 # ----------------------------------------------------------- speculative decoding
 
 def noisy(h, m, tokenizer, amount):
@@ -1136,6 +1343,7 @@ STAGES = {
     "tn1": test_tn1, "wt2": test_wt2, "dc3": test_dc3, "mg4": test_mg4, "sp5": test_sp5, "tr6": test_tr6,
     "em7": test_em7, "qh8": test_qh8, "rp8": test_rp8, "at9": test_at9, "mh1": test_mh1, "ml2": test_ml2, "bk3": test_bk3, "lg4": test_lg4,
     "gn5": test_gn5, "sm6": test_sm6, "kv7": test_kv7, "ch8": test_ch8, "tl9": test_tl9, "nc0": test_nc0,
+    "wm1": test_wm1, "wm2": test_wm2, "wm3": test_wm3, "wm4": test_wm4, "wm5": test_wm5,
     "ck1": test_ck1, "sd2": test_sd2, "ss3": test_ss3,
     "qz1": test_qz1, "qr2": test_qr2, "ls3": test_ls3,
     "gp1": test_gp1, "gp2": test_gp2, "gp3": test_gp3, "gp4": test_gp4, "gp5": test_gp5,
