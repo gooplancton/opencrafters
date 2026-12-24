@@ -1,0 +1,15 @@
+[package]
+name = "opencrafters-https-server"
+version = "0.1.0"
+edition = "2021"
+
+# Everything you need for this challenge. Each stage says which crates it uses.
+[dependencies]
+rand_core = { version = "0.6", features = ["getrandom"] } # random numbers
+x25519-dalek = "2"                                        # key exchange
+sha2 = "0.10"                                             # hashes
+hmac = "0.12"                                             # keyed hashes
+hkdf = "0.12"                                             # key derivation
+aes-gcm = "0.10"                                          # encryption
+p256 = { version = "0.13", features = ["ecdsa", "pem"] }  # signatures
+pem = "3"                                                 # certificate files

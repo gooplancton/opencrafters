@@ -1,0 +1,121 @@
+slug: "https-server"
+name: "Build your own HTTPS server"
+short_name: "HTTPS server"
+release_status: "beta"
+
+description_md: |-
+  Every time you see a padlock in your browser, TLS is at work. In this challenge you'll start from
+  a plain HTTP server and put your own TLS 1.3 implementation under it, until `curl` accepts it.
+
+  Along the way you'll learn about key exchange, hashes, authenticated encryption, certificates and
+  digital signatures.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about TLS 1.3, key exchange, encryption and certificates
+
+completion_percentage: 20
+
+languages:
+  - slug: "rust"
+  - slug: "typescript"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Session resumption"
+  sample_extension_idea_description: "A server that recognizes returning clients and skips the certificate"
+
+stages:
+  # --- Hello ---
+  - slug: "rc1"
+    name: "Turn away old clients"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll read your first TLS record and answer it with an alert.
+
+  - slug: "ch2"
+    name: "The ClientHello"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll parse the first message of the handshake and find out what the client supports.
+
+  - slug: "sh3"
+    name: "The ServerHello"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll answer the client with your half of an X25519 key exchange.
+
+  # --- Keys ---
+  - slug: "hk4"
+    name: "Stretch a secret"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll use hashes and HMAC to make many keys out of one secret.
+
+  - slug: "hs5"
+    name: "The handshake secrets"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll agree on a secret with the client, without ever sending it.
+
+  # --- Prove who you are ---
+  - slug: "ee6"
+    name: "The first encrypted record"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll encrypt a message with AES-GCM, so nobody can read or change it.
+
+  - slug: "ct7"
+    name: "The certificate"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll send the certificates that say who you are.
+
+  - slug: "cv8"
+    name: "Sign the handshake"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll prove with a digital signature that the certificate is really yours.
+
+  - slug: "sf9"
+    name: "Finish the handshake"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll send a checksum of the whole handshake that only you and the client can compute.
+
+  # --- Talk HTTP ---
+  - slug: "ap1"
+    name: "The application secrets"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll derive the keys that protect the HTTP traffic.
+
+  - slug: "cf2"
+    name: "Check the client"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll decrypt for the first time, and refuse messages that were tampered with.
+
+  - slug: "ht3"
+    name: "HTTP over TLS"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll plug the HTTP server into your TLS connection.
+
+  - slug: "cn4"
+    name: "Say goodbye"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll close connections in a way that nobody can fake.
+
+  - slug: "fr5"
+    name: "Large and small records"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll handle requests and responses that don't line up with TLS records.
+
+  - slug: "rl6"
+    name: "Real clients"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll negotiate the application protocol and serve real clients like curl.

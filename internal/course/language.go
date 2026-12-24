@@ -84,9 +84,17 @@ func Buildpack(lang string) string {
 var versionPart = regexp.MustCompile(`\d+`)
 
 // LatestBuildpack returns the newest "<buildpack>-<version>" for the language
-// based on the files in dockerfiles/, or "" when there are none.
+// based on the files in dockerfiles/, or "" when there are none. TypeScript
+// courses that run on Node.js instead of Bun have a nodejs-<version> file.
 func (c *Course) LatestBuildpack(lang string) string {
-	prefix := Buildpack(lang) + "-"
+	latest := c.latestWithPrefix(Buildpack(lang) + "-")
+	if latest == "" && lang == "typescript" {
+		latest = c.latestWithPrefix("nodejs-")
+	}
+	return latest
+}
+
+func (c *Course) latestWithPrefix(prefix string) string {
 	entries, _ := os.ReadDir(filepath.Join(c.Dir, "dockerfiles"))
 	var candidates []string
 	for _, e := range entries {
