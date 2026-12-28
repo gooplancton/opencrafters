@@ -8,4 +8,4 @@
 
 set -e # Exit on failure
 
-go build -o /tmp/opencrafters-build-calculator-go app/*.go
+go build -o "${OPENCRAFTERS_CACHE_DIR:-/tmp}/opencrafters-build-calculator-go" app/*.go

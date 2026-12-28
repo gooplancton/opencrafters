@@ -8,4 +8,4 @@
 
 set -e # Exit on failure
 
-exec /tmp/opencrafters-build-calculator-go "$@"
+exec "${OPENCRAFTERS_CACHE_DIR:-/tmp}/opencrafters-build-calculator-go" "$@"

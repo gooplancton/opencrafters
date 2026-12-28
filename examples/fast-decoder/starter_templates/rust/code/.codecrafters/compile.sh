@@ -8,4 +8,4 @@
 
 set -e # Exit on failure
 
-cargo build --release --target-dir=/tmp/opencrafters-build-fast-decoder-rust --manifest-path Cargo.toml
+cargo build --release --target-dir="${OPENCRAFTERS_CACHE_DIR:-/tmp}/opencrafters-build-fast-decoder-rust" --manifest-path Cargo.toml

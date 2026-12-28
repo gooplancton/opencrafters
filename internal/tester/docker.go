@@ -22,7 +22,7 @@ import (
 // host's temporary directories.
 const initScript = `#!/bin/sh
 set -e
-mkdir -p "$CODECRAFTERS_REPOSITORY_DIR"
+mkdir -p "$CODECRAFTERS_REPOSITORY_DIR" "$OPENCRAFTERS_CACHE_DIR"
 # -m: give files the current time, so incremental builds (cargo, make...)
 # never mistake new code for older than their previous build.
 tar -xzmf - -C "$CODECRAFTERS_REPOSITORY_DIR"
@@ -169,7 +169,7 @@ func runDocker(ctx context.Context, job Job) (bool, error) {
 		"-e", "CODECRAFTERS_REPOSITORY_DIR=" + containerCodeDir,
 		"-e", "CODECRAFTERS_TEST_CASES_JSON=" + TestCasesJSON(job.Stages),
 		"-e", "TESTER_DIR=" + containerTesterDir,
-		"-e", "OPENCRAFTERS_CACHE_DIR=" + containerCacheDir,
+		"-e", "OPENCRAFTERS_CACHE_DIR=" + containerCacheDir + "/" + filepath.Base(job.CacheDir),
 		// Persist build caches (cargo, ...) between runs of the same course and language.
 		"-v", "opencrafters-cache-" + strings.ToLower(job.Course.Slug+"-"+job.Language) + ":" + containerCacheDir,
 	}

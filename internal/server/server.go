@@ -82,6 +82,9 @@ func reposDir(home string) string { return filepath.Join(home, "repos") }
 
 func (s *Server) bareDir(id string) string { return filepath.Join(reposDir(s.home), id+".git") }
 
+// cacheDir keeps a repository's build output between test runs.
+func (s *Server) cacheDir(id string) string { return filepath.Join(s.home, "cache", id) }
+
 // courses loads every configured course. Courses are re-read on each call so
 // that edits to descriptions and definitions show up without a restart.
 func (s *Server) courses() ([]*course.Course, []error) {

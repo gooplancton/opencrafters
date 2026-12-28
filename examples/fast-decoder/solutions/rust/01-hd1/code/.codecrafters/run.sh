@@ -8,4 +8,4 @@
 
 set -e # Exit on failure
 
-exec /tmp/opencrafters-build-fast-decoder-rust/release/opencrafters-fast-decoder "$@"
+exec "${OPENCRAFTERS_CACHE_DIR:-/tmp}/opencrafters-build-fast-decoder-rust/release/opencrafters-fast-decoder" "$@"

@@ -14,11 +14,11 @@ set -e # Exit early if any commands fail
 # - Edit .codecrafters/compile.sh to change how your program compiles remotely
 (
   cd "$(dirname "$0")" # Ensure compile steps are run within the repository directory
-  cargo build --release --target-dir=/tmp/opencrafters-build-fast-decoder-rust --manifest-path Cargo.toml
+  cargo build --release --target-dir="${OPENCRAFTERS_CACHE_DIR:-/tmp}/opencrafters-build-fast-decoder-rust" --manifest-path Cargo.toml
 )
 
 # Copied from .codecrafters/run.sh
 #
 # - Edit this to change how your program runs locally
 # - Edit .codecrafters/run.sh to change how your program runs remotely
-exec /tmp/opencrafters-build-fast-decoder-rust/release/opencrafters-fast-decoder "$@"
+exec "${OPENCRAFTERS_CACHE_DIR:-/tmp}/opencrafters-build-fast-decoder-rust/release/opencrafters-fast-decoder" "$@"

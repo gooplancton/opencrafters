@@ -333,6 +333,7 @@ func (s *Server) handleDeleteRepo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "%v", err)
 		return
 	}
+	_ = os.RemoveAll(s.cacheDir(id)) // only build output: not worth failing for
 	if err := s.store.DeleteRepo(id); err != nil {
 		writeError(w, http.StatusInternalServerError, "%v", err)
 		return

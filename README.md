@@ -149,7 +149,8 @@ Tests run natively on your machine (unless the course needs Docker, see below), 
               │      ▲                ├── state.json      repos, progress, submissions, reviews
   git push ──▶│      │                ├── repos/<id>.git  bare repositories
   (smart HTTP)│      │ POST commit    ├── logs/<id>.log   test logs
-              ▼      │                ├── testers/<slug>  fetched testers
+              ▼      │                ├── cache/<id>      build output
+                     │                ├── testers/<slug>  fetched testers
      post-receive hook                └── courses/<slug>  installed courses
 ```
 
@@ -208,7 +209,7 @@ opencrafters serve                 # play it in the browser
 
 ### Program interface
 
-Each starter has `.codecrafters/compile.sh` and `.codecrafters/run.sh`. Before running the tester, OpenCrafters runs `compile.sh` from the repository root (its output is shown with a `[compile]` prefix) and copies `run.sh` to `your_program.sh`, which is what the tester executes. Players run `./your_program.sh` locally; it is generated from both scripts by `course compile`.
+Each starter has `.codecrafters/compile.sh` and `.codecrafters/run.sh`. Build output should go to `${OPENCRAFTERS_CACHE_DIR:-/tmp}/...`: each repository has its own cache folder, so two of them can be tested at the same time. Before running the tester, OpenCrafters runs `compile.sh` from the repository root (its output is shown with a `[compile]` prefix) and copies `run.sh` to `your_program.sh`, which is what the tester executes. Players run `./your_program.sh` locally; it is generated from both scripts by `course compile`.
 
 ### Tester protocol
 
@@ -244,7 +245,7 @@ The Docker runner works like CodeCrafters' remote runner:
 
 1. It builds an image from the course's newest `dockerfiles/<buildpack>-<version>.Dockerfile` for the player's language, with the player's code as the build context. The Dockerfile can prefetch dependencies.
 2. It adds a layer containing the tester, and runs `tester/build.sh` if there is one. Docker's layer cache makes both steps nearly free after the first run.
-3. It runs the container with the player's code streamed in on stdin, not bind-mounted. This works with any Docker host, including the VMs behind Docker Desktop and Colima, which can't see macOS temporary folders. A named volume mounted at `$OPENCRAFTERS_CACHE_DIR` keeps build caches between runs.
+3. It runs the container with the player's code streamed in on stdin, not bind-mounted. This works with any Docker host, including the VMs behind Docker Desktop and Colima, which can't see macOS temporary folders. A named volume mounted at `$OPENCRAFTERS_CACHE_DIR` keeps build caches between runs, in a separate folder for each repository.
 
 Courses can only request the capabilities `SYS_NICE`, `IPC_LOCK`, `SYS_RESOURCE` and `NET_ADMIN`: no privileged mode, no host mounts.
 

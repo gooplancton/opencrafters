@@ -57,6 +57,11 @@ type Job struct {
 	CodeDir   string // a scratch copy of the code: it gets modified (build output, your_program.sh)
 	Stages    []*course.Stage
 	Out       io.Writer
+
+	// CacheDir keeps build output between runs. Each repository needs its own:
+	// with a shared one, two runs at the same time could test each other's
+	// program. In a container, only its last element is used.
+	CacheDir string
 }
 
 // Execute compiles and tests the job's code with the course's runner (see
@@ -75,11 +80,15 @@ func Execute(ctx context.Context, job Job) (bool, error) {
 		}
 		return ok, err
 	}
-	return runNative(ctx, job.TesterDir, job.CodeDir, job.Stages, job.Out)
+	return runNative(ctx, job)
 }
 
 // runNative runs the compile step and the tester directly on this machine.
-func runNative(ctx context.Context, testerDir, codeDir string, stages []*course.Stage, out io.Writer) (bool, error) {
+func runNative(ctx context.Context, job Job) (bool, error) {
+	testerDir, codeDir, out := job.TesterDir, job.CodeDir, job.Out
+	if err := os.MkdirAll(job.CacheDir, 0o755); err != nil {
+		return false, err
+	}
 	// A tester may need building first (compiled testers): tester/build.sh.
 	if buildScript := filepath.Join(testerDir, "build.sh"); fileExists(buildScript) {
 		var log bytes.Buffer
@@ -105,7 +114,7 @@ func runNative(ctx context.Context, testerDir, codeDir string, stages []*course.
 		pw.leading = "\n"
 		cmd := exec.CommandContext(ctx, "sh", compileScript)
 		cmd.Dir = codeDir
-		cmd.Env = baseEnv(codeDir, testerDir, stages)
+		cmd.Env = baseEnv(job)
 		cmd.Stdout, cmd.Stderr = pw, pw
 		err := cmd.Run()
 		pw.Flush()
@@ -135,7 +144,7 @@ func runNative(ctx context.Context, testerDir, codeDir string, stages []*course.
 		cmd = exec.CommandContext(ctx, "bash", testScript)
 	}
 	cmd.Dir = codeDir
-	cmd.Env = baseEnv(codeDir, testerDir, stages)
+	cmd.Env = baseEnv(job)
 	cmd.Stdout, cmd.Stderr = out, out
 	cmd.WaitDelay = 2 * time.Second
 	err := cmd.Run()
@@ -158,11 +167,12 @@ func fileExists(p string) bool {
 	return err == nil
 }
 
-func baseEnv(codeDir, testerDir string, stages []*course.Stage) []string {
+func baseEnv(job Job) []string {
 	return append(os.Environ(),
-		"CODECRAFTERS_REPOSITORY_DIR="+codeDir,
-		"CODECRAFTERS_TEST_CASES_JSON="+TestCasesJSON(stages),
-		"TESTER_DIR="+testerDir,
+		"CODECRAFTERS_REPOSITORY_DIR="+job.CodeDir,
+		"CODECRAFTERS_TEST_CASES_JSON="+TestCasesJSON(job.Stages),
+		"TESTER_DIR="+job.TesterDir,
+		"OPENCRAFTERS_CACHE_DIR="+job.CacheDir,
 	)
 }
 
