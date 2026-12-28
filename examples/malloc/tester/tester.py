@@ -11,6 +11,7 @@ a cache and a TLB and counts instructions, so results don't depend on how fast
 the machine is. Times are shown, but never checked.
 """
 
+import base64
 import json
 import os
 import random
@@ -19,6 +20,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DRIVER = os.path.join(HERE, "target", "driver")
@@ -27,9 +29,9 @@ YELLOW, BLUE, GREEN, RED, RESET = "\033[33m", "\033[94m", "\033[92m", "\033[91m"
 
 
 class TestFailed(Exception):
-    def __init__(self, message, details=""):
+    def __init__(self, message, details="", maps=()):
         super().__init__(message)
-        self.details = details
+        self.details, self.maps = details, maps
 
 
 class Logger:
@@ -52,6 +54,13 @@ class Logger:
     def plain(self, msg):
         self._log("", msg)
 
+    def maps(self, maps):
+        """Only the web app can draw these. Terminals get a hint, which the web app hides (OSC 7778)."""
+        if maps:
+            print("\x1b]7778;hide\x07", end="")
+            self._log("", "The web app shows a memory map here.")
+            print("\x1b]7778;show\x07" + "\n".join(maps), flush=True)
+
     def program(self, msg):
         self._log("", msg, prefix="your_program")
 
@@ -63,6 +72,12 @@ def signal_name(code):
         return signal.Signals(number).name
     except ValueError:
         return None
+
+
+def osc_map(line):
+    """A memory map for the web app, as an escape sequence that terminals ignore."""
+    data = json.dumps(json.loads(line), separators=(",", ":")).encode()
+    return f"\x1b]7780;{base64.b64encode(zlib.compress(data, 9)).decode()}\x07"
 
 
 class Ctx:
@@ -103,7 +118,7 @@ class Ctx:
         cmd = [self.program, DRIVER, name, str(self.rng.randrange(1 << 31))]
         code, stdout, stderr = self.run(cmd, timeout)
         self.show_debug_output(stderr)
-        details, failure = [], None
+        details, maps, failure = [], [], None
         for line in stdout.splitlines():
             kind, text = line[:1], line[2:]
             if kind == "I":
@@ -114,6 +129,8 @@ class Ctx:
                 details.append(text)
             elif kind == "F":
                 failure = failure or text
+            elif kind == "M":
+                maps.append(osc_map(text))
         if failure is None and code is None:
             hint = " Debug output slows it down a lot." if len(stderr) > 100_000 else ""
             failure = f"This didn't finish within {timeout} seconds. Is there an endless loop, a deadlock, or a long search in malloc or free?{hint}"
@@ -123,7 +140,14 @@ class Ctx:
             if stderr.strip():
                 failure += f". Its last line on stderr: {stderr.strip().splitlines()[-1][:300]}"
         if failure:
-            raise TestFailed(failure, "\n".join(details))
+            raise TestFailed(failure, "\n".join(details), maps)
+
+    def show_map(self, slug):
+        """Shows how the player's allocator uses memory, with a small program of its own. Never fails."""
+        if slug not in MAPS:
+            return
+        code, stdout, _ = self.run([self.program, DRIVER, MAPS[slug], str(self.rng.randrange(1 << 31))], 10)
+        self.log.maps([osc_map(line[2:]) for line in stdout.splitlines() if code == 0 and line.startswith("M ")])
 
     def timing(self, name, text):
         """Compares the time a scenario takes with yours and with libc's allocator. Never fails."""
@@ -229,7 +253,11 @@ STAGES = {
 }
 
 
-def run_stage(case, repo, rng, tmp):
+# A memory map for some stages, from maps.h.
+MAPS = {"sp4": "map_split", "co5": "map_merge", "sl4": "map_kinds", "hl5": "map_dense", "ao6": "map_order", "ff9": "map_fullest", "fs5": "map_owners"}
+
+
+def run_stage(case, repo, rng, tmp, current):
     log = Logger(case["tester_log_prefix"])
     log.info(f"Running tests for {case['title']}")
     tests = STAGES.get(case["slug"])
@@ -248,8 +276,14 @@ def run_stage(case, repo, rng, tmp):
         log.error(str(e))
         if e.details:
             log.plain(e.details)
+        if e.maps:
+            log.maps(e.maps)
+        else:
+            cx.show_map(case["slug"])
         log.error("Test failed")
         return False
+    if current:  # not for all the earlier stages that run again
+        cx.show_map(case["slug"])
     log.success("Test passed.")
     return True
 
@@ -266,7 +300,7 @@ def main():
         for i, case in enumerate(cases):
             if i:
                 print(flush=True)
-            if not run_stage(case, os.path.abspath(repo), rng, tmp):
+            if not run_stage(case, os.path.abspath(repo), rng, tmp, i == 0):
                 return 1
     return 0
 

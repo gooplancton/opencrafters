@@ -30,6 +30,10 @@
 #include "harness.h"
 #include "sim.h"
 
+// In place, without memory of its own (qsort may call malloc).
+static void sort_words(uintptr_t *a, size_t n);
+#include "maps.h"
+
 #define COUNT(a) (sizeof(a) / sizeof *(a))
 
 // Fails if memory use grew by more than `limit` MiB since `before`.
@@ -593,7 +597,6 @@ static int compare_words(const void *a, const void *b) {
     return (x > y) - (x < y);
 }
 
-// In place, without memory of its own (qsort may call malloc).
 static void sort_words(uintptr_t *a, size_t n) {
     for (size_t start = n / 2, end = n; end > 1;) {
         if (start > 0)
@@ -1267,6 +1270,7 @@ static const struct { const char *name; void (*run)(void); } scenarios[] = {
     SCENARIO(huge_pages), SCENARIO(chase), SCENARIO(pack), SCENARIO(drain), SCENARIO(trim), SCENARIO(waves),
     SCENARIO(fast_path), SCENARIO(bench), SCENARIO(producer_consumer), SCENARIO(short_lived), SCENARIO(false_sharing), SCENARIO(passive_sharing),
     SCENARIO(arenas), SCENARIO(arena_resets),
+    SCENARIO(map_split), SCENARIO(map_merge), SCENARIO(map_kinds), SCENARIO(map_dense), SCENARIO(map_order), SCENARIO(map_fullest), SCENARIO(map_owners),
 };
 
 int main(int argc, char **argv) {

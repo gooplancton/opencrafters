@@ -227,11 +227,15 @@ static struct block new_block(size_t size) {
     return b;
 }
 
+static void show_overlap(const struct block *a, const struct block *b);
+
 static void check_overlap(const struct block *blocks, size_t n, const struct block *b) {
     for (size_t i = 0; i < n; i++)
-        if (blocks[i].p && &blocks[i] != b && b->p < blocks[i].p + blocks[i].size && blocks[i].p < b->p + b->size)
+        if (blocks[i].p && &blocks[i] != b && b->p < blocks[i].p + blocks[i].size && blocks[i].p < b->p + b->size) {
+            show_overlap(b, &blocks[i]);
             fail("malloc(%zu) returned %p, but that overlaps the block of %zu bytes at %p, which is still in use",
                  b->size, (void *)b->p, blocks[i].size, (void *)blocks[i].p);
+        }
 }
 
 // --- Tracing: a forked child runs the scenario, and the parent watches it

@@ -27,3 +27,4 @@ The tester will check two programs:
 ### Notes
 
 - With splitting, you can treat a new chunk as one large free block. Then `malloc` has only one way to get memory, and the cursor from the bump allocator isn't needed anymore.
+- After this test and some later ones, the web app shows a **memory map** below the results. A small extra program allocates and frees some blocks, and the map shows where they were. Each row is a page, and each square is a cache line of 64 bytes. Use the slider to go through the steps. The gaps are free memory, your headers, or space that was lost by rounding up.

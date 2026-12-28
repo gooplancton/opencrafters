@@ -67,7 +67,7 @@ var postReceiveCmd = &cobra.Command{
 			return nil
 		}
 		defer resp.Body.Close()
-		_, _ = io.Copy(os.Stdout, resp.Body)
+		_, _ = io.Copy(newTerminalWriter(os.Stdout), resp.Body)
 		return nil // the push itself always succeeds, like on CodeCrafters
 	},
 }

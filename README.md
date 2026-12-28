@@ -223,6 +223,30 @@ A tester is a directory with an executable `test.sh`. OpenCrafters runs it from 
 
 Testers can also embed waveforms for the web app in their output: an `ESC ] 7777 ; <base64 JSON> BEL` escape sequence (invisible in terminals) is drawn as a timing diagram, and text between `ESC ] 7778 ; hide BEL` and `ESC ] 7778 ; show BEL` is only shown in terminals. See `examples/uart/tester/sim.py` for the JSON format.
 
+**Memory maps** show which parts of memory a program uses, in several steps with a slider. The sequence is `ESC ] 7780 ; <data> BEL`, where the data is JSON, compressed with zlib and encoded as base64:
+
+```json
+{
+  "title": "Where are the nodes of the list?",
+  "cell": 64, "tile": 4096, "columns": 64, "complete": true,
+  "layers": [
+    {"name": "Kind of block", "type": "kinds", "labels": ["node", "buffer"], "several": "both"},
+    {"name": "In use", "type": "scale", "top": 100, "unit": "% in use"}
+  ],
+  "frames": [
+    {"label": "100 nodes", "note": "100 blocks on 2 pages", "tiles": {"0x7f15a7010000": ["001z...", "zzzk..."]}}
+  ]
+}
+```
+
+- A tile (such as a page) has `tile / cell` cells, drawn in rows of `columns`. `complete` is false if you left out some tiles.
+- Each layer is a way to color the cells. A tile has a string for each layer, with one character per cell: `.` if it's empty, else a digit from `0` to `z` (0 to 35).
+- In a `scale` layer, `z` stands for the value `top`. Optional `low` and `high` replace the numbers in the legend. In a `kinds` layer, the digit is an index into up to 3 `labels`, and `z` means `several` of them.
+
+`examples/malloc/tester/maps.h` creates such maps.
+
+`opencrafters test` and the output of a push leave these sequences out, so they only reach the web app.
+
 The tester exits 0 when every test case passed. This is the protocol CodeCrafters testers (built with [tester-utils](https://github.com/codecrafters-io/tester-utils)) already implement. The calculator's tester is plain bash (`tester/lib.sh`) and is a good starting point for new courses.
 
 ### Running tests in Docker

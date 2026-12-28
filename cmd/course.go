@@ -173,7 +173,7 @@ func testSolution(c *course.Course, lang, testerDir, codeDir string, stage *cour
 	}
 	start := time.Now()
 	ok, err := tester.Execute(context.Background(), tester.Job{
-		Course: c, Language: lang, TesterDir: testerDir, CodeDir: tmp, Stages: []*course.Stage{stage}, Out: os.Stdout,
+		Course: c, Language: lang, TesterDir: testerDir, CodeDir: tmp, Stages: []*course.Stage{stage}, Out: newTerminalWriter(os.Stdout),
 		CacheDir: filepath.Join(os.TempDir(), "opencrafters-course-test", c.Slug+"-"+lang+"-"+stage.Slug),
 	})
 	fmt.Printf("\x1b[2m(took %s)\x1b[0m\n", time.Since(start).Round(time.Millisecond))

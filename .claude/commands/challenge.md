@@ -146,6 +146,9 @@ Testers can be written in any language. A tester that must be compiled ships a
 the Docker test image. `examples/tick-to-trade/tester` is a Rust tester that drives a
 long-running program over sockets and inspects it through `/proc`.
 
+For courses about hardware or memory, the web app can draw waveforms, pictures and memory
+maps that testers embed in their output: see "Tester protocol" in the README.
+
 ## Running tests in Docker
 
 When a course needs a specific OS (Linux APIs, system tools), add `opencrafters.yml`:

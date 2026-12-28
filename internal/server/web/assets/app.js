@@ -106,6 +106,8 @@ class AnsiRenderer {
       if (m[3] === "7777") out += renderWaveform(m[4]);
       // OSC 7779 carries pictures (base64 JSON), e.g. what a graphics card should show and what it shows.
       if (m[3] === "7779") out += renderImages(m[4]);
+      // OSC 7780 carries a memory map (base64 of zlib-compressed JSON), drawn by the <memory-map> element.
+      if (m[3] === "7780" && /^[A-Za-z0-9+/=]+$/.test(m[4])) out += `<memory-map data-map="${m[4]}"></memory-map>`;
       // OSC 7778 hide/show: text meant for terminals only (e.g. a text waveform).
       if (m[3] === "7778") this.hidden = m[4] === "hide";
     }
@@ -222,6 +224,265 @@ function renderImages(b64) {
   }).join("");
   return `<div class="wave"><div class="wave-title">${esc(p.title || "Picture")}</div><div class="pictures">${figures}</div></div>`;
 }
+
+// ---------------------------------------------------------------- memory maps
+
+// <memory-map data-map="..."> draws which parts of memory are used, and how it
+// changes. It's an element of its own because logs are kept and inserted as HTML:
+// it draws itself whenever that happens. The format is described in the README.
+const MAP_RAMP = ["#0e3d7e", "#0f4a96", "#1757ac", "#1b64be", "#2370cd", "#257de0", "#338ced", "#519ced", "#6aabf1", "#84b9f3", "#9dc8f7", "#b6d5f8", "#cce3fd"];
+const MAP_KINDS = ["#338ced", "#e76624", "#00a888"]; // any two can be told apart, also by colorblind people
+const MAP_SEVERAL = "#efefef";
+const MAP_EMPTY = "#1b2030";
+
+class MemoryMap extends HTMLElement {
+  async connectedCallback() {
+    if (this.map) return;
+    try {
+      const bytes = Uint8Array.from(atob(this.dataset.map), (c) => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+      this.map = await new Response(stream).json();
+      const term = this.closest("#terminal");
+      const atBottom = term && term.scrollHeight - term.scrollTop - term.clientHeight < 40;
+      this.build();
+      if (atBottom) scrollTerminal(true);
+    } catch (err) {
+      this.textContent = `This memory map can't be shown: ${err.message}`;
+    }
+  }
+
+  disconnectedCallback() { this.stop(); }
+
+  build() {
+    const map = this.map;
+    const el = (tag, cls, text) => {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text; // never HTML: it comes from a tester
+      return e;
+    };
+    this.frame = 0;
+    this.layer = 0;
+    // All tiles that appear in any frame, by address.
+    this.tiles = [...new Set(map.frames.flatMap((f) => Object.keys(f.tiles)))].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+
+    const box = el("div", "wave memmap");
+    box.append(el("div", "wave-title", map.title));
+
+    const controls = el("div", "mm-controls");
+    if (map.layers.length > 1) {
+      const group = el("div", "mm-layers");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", "What the colors show");
+      this.layerButtons = map.layers.map((layer, i) => {
+        const b = el("button", "", layer.name);
+        b.addEventListener("click", () => { this.layer = i; this.update(); });
+        group.append(b);
+        return b;
+      });
+      controls.append(group);
+    }
+    if (map.frames.length > 1) {
+      const steps = el("div", "mm-steps");
+      this.play = el("button", "", "Play");
+      this.play.addEventListener("click", () => (this.timer ? this.stop() : this.start()));
+      this.slider = el("input");
+      Object.assign(this.slider, { type: "range", min: 0, max: map.frames.length - 1, step: 1, value: 0 });
+      this.slider.setAttribute("aria-label", "Step");
+      this.slider.addEventListener("input", () => { this.stop(); this.frame = Number(this.slider.value); this.update(); });
+      this.counter = el("span", "mm-counter");
+      steps.append(this.play, this.slider, this.counter);
+      controls.append(steps);
+    }
+    this.label = el("div", "mm-label");
+    this.note = el("div", "mm-note");
+    this.legend = el("div", "mm-legend");
+    this.canvas = el("canvas");
+    this.canvas.tabIndex = 0;
+    this.canvas.setAttribute("role", "img");
+    this.tip = el("div", "mm-tip");
+    this.tip.hidden = true;
+    const plot = el("div", "mm-plot");
+    plot.append(this.canvas, this.tip);
+    const scroll = el("div", "wave-scroll");
+    scroll.append(plot);
+
+    this.canvas.addEventListener("pointermove", (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      this.point(this.cellAt(e.clientX - r.left, e.clientY - r.top));
+    });
+    this.canvas.addEventListener("pointerleave", () => this.point(null));
+    this.canvas.addEventListener("blur", () => this.point(null));
+    this.canvas.addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -map.columns, ArrowDown: map.columns }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const cells = map.tile / map.cell;
+      const at = this.selected ? this.selected.tile * cells + this.selected.cell + step : 0;
+      if (at >= 0 && at < this.tiles.length * cells) this.point({ tile: Math.floor(at / cells), cell: at % cells });
+    });
+
+    const table = el("details", "mm-table");
+    table.append(el("summary", "", "All steps as text"));
+    const list = el("ol");
+    for (const f of map.frames) list.append(el("li", "", `${f.label}: ${f.note}`));
+    table.append(list);
+
+    box.append(controls, this.label, this.note, this.legend, scroll);
+    if (!map.complete) box.append(el("div", "mm-note", `Only ${this.tiles.length} of the ${this.size(map.tile)} parts of memory are shown.`));
+    if (map.frames.length > 1) box.append(table);
+    this.replaceChildren(box);
+    this.update();
+  }
+
+  size(bytes) { return bytes >= 1 << 20 ? `${bytes >> 20} MiB` : bytes >= 1024 ? `${bytes >> 10} KiB` : `${bytes} byte`; }
+
+  start() {
+    if (this.frame === this.map.frames.length - 1) this.frame = -1;
+    const next = () => {
+      this.frame++;
+      this.update();
+      if (this.frame === this.map.frames.length - 1) this.stop();
+    };
+    this.timer = setInterval(next, 1400);
+    this.play.textContent = "Pause";
+    next();
+  }
+
+  stop() {
+    clearInterval(this.timer);
+    this.timer = null;
+    if (this.play) this.play.textContent = "Play";
+  }
+
+  // The value of a cell: a number up to 35, or null if there's no block.
+  value(tile, cell) {
+    const digit = this.map.frames[this.frame].tiles[this.tiles[tile]]?.[this.layer]?.[cell];
+    return digit === undefined || digit === "." ? null : parseInt(digit, 36);
+  }
+
+  color(value) {
+    if (value === null) return MAP_EMPTY;
+    if (this.map.layers[this.layer].type === "scale") return MAP_RAMP[Math.round((value / 35) * (MAP_RAMP.length - 1))];
+    return value === 35 ? MAP_SEVERAL : MAP_KINDS[value % MAP_KINDS.length];
+  }
+
+  describe(value) {
+    const layer = this.map.layers[this.layer];
+    if (value === null) return "no block";
+    if (layer.type === "scale") return `${Math.round((value / 35) * layer.top)}${layer.unit || ""}`;
+    return value === 35 ? layer.several : layer.labels[value];
+  }
+
+  // Where tiles go. A gap marks tiles that aren't next to each other in memory.
+  layout() {
+    const { cell, tile, columns } = this.map;
+    const rows = tile / cell / columns;
+    this.pitch = columns > 64 ? 5 : 11;
+    this.left = 128;
+    let y = 2;
+    this.tops = this.tiles.map((address, i) => {
+      if (i) y += BigInt(address) - BigInt(this.tiles[i - 1]) === BigInt(tile) ? (rows > 1 ? 4 : 0) : 12;
+      const top = y;
+      y += rows * this.pitch;
+      return top;
+    });
+    this.width = this.left + columns * this.pitch;
+    this.height = y + 2;
+  }
+
+  cellAt(x, y) {
+    const { cell, tile, columns } = this.map;
+    const column = Math.floor((x - this.left) / this.pitch);
+    const rows = tile / cell / columns;
+    const t = this.tops.findIndex((top) => y >= top && y < top + rows * this.pitch);
+    if (t < 0 || column < 0 || column >= columns) return null;
+    return { tile: t, cell: Math.floor((y - this.tops[t]) / this.pitch) * columns + column };
+  }
+
+  point(at) {
+    this.selected = at;
+    this.draw();
+    this.tip.hidden = !at;
+    if (!at) return;
+    const { cell, columns } = this.map;
+    const address = BigInt(this.tiles[at.tile]) + BigInt(at.cell * cell);
+    const strong = document.createElement("b");
+    strong.textContent = this.describe(this.value(at.tile, at.cell));
+    this.tip.replaceChildren(strong, document.createTextNode(` 0x${address.toString(16)}, ${this.size(cell)}${cell < 1024 ? "s" : ""}`));
+    const x = this.left + (at.cell % columns) * this.pitch, y = this.tops[at.tile] + Math.floor(at.cell / columns) * this.pitch;
+    const right = x > this.width / 2; // stay inside
+    this.tip.style.left = right ? "auto" : `${x + this.pitch + 4}px`;
+    this.tip.style.right = right ? `${this.width - x + 4}px` : "auto";
+    this.tip.style.top = `${Math.max(0, Math.min(y - 8, this.height - 30))}px`;
+  }
+
+  update() {
+    const { frames, layers } = this.map;
+    const frame = frames[this.frame], layer = layers[this.layer];
+    this.layerButtons?.forEach((b, i) => { b.classList.toggle("active", i === this.layer); b.setAttribute("aria-pressed", i === this.layer); });
+    if (this.slider) {
+      this.slider.value = this.frame;
+      this.slider.setAttribute("aria-valuetext", frame.label);
+      this.counter.textContent = `${this.frame + 1} of ${frames.length}`;
+    }
+    this.label.textContent = frame.label;
+    this.note.textContent = frame.note;
+    this.canvas.setAttribute("aria-label", `${this.map.title} ${frame.label}: ${frame.note}`);
+
+    const swatch = (color, text, cls = "") => {
+      const item = document.createElement("span");
+      const mark = document.createElement("i");
+      mark.style.background = color;
+      if (cls) mark.className = cls;
+      item.append(mark, document.createTextNode(text));
+      return item;
+    };
+    const items = [swatch(MAP_EMPTY, "no block")];
+    if (layer.type === "scale") {
+      const ends = [layer.low ?? `0${layer.unit || ""}`, layer.high ?? `${layer.top}${layer.unit || ""}`];
+      const ramp = swatch(`linear-gradient(90deg, ${MAP_RAMP.join(",")})`, ends[1], "ramp");
+      ramp.prepend(document.createTextNode(ends[0]));
+      items.push(ramp);
+    } else {
+      layer.labels.forEach((text, i) => items.push(swatch(MAP_KINDS[i], text)));
+      if (layer.several) items.push(swatch(MAP_SEVERAL, layer.several));
+    }
+    this.legend.replaceChildren(...items);
+    this.layout();
+    this.point(this.selected ?? null);
+  }
+
+  draw() {
+    const { cell, tile, columns } = this.map;
+    const scale = window.devicePixelRatio || 1;
+    this.canvas.width = this.width * scale;
+    this.canvas.height = this.height * scale;
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
+    const g = this.canvas.getContext("2d");
+    g.scale(scale, scale);
+    g.font = "10px ui-monospace, Menlo, Consolas, monospace";
+    g.textBaseline = "middle";
+    const cells = tile / cell, size = this.pitch - 1;
+    this.tiles.forEach((address, t) => {
+      const top = this.tops[t];
+      g.fillStyle = "#9aa1b5";
+      g.fillText(address, 6, top + (columns > 64 ? 8 : size / 2 + 0.5));
+      for (let c = 0; c < cells; c++) {
+        const x = this.left + (c % columns) * this.pitch, y = top + Math.floor(c / columns) * this.pitch;
+        g.fillStyle = this.color(this.value(t, c));
+        g.fillRect(x, y, size, size);
+        if (this.selected?.tile === t && this.selected.cell === c) {
+          g.strokeStyle = "#fff";
+          g.lineWidth = 1.5;
+          g.strokeRect(x - 0.5, y - 0.5, size + 1, size + 1);
+        }
+      }
+    });
+  }
+}
+customElements.define("memory-map", MemoryMap);
 
 // ---------------------------------------------------------------- router
 

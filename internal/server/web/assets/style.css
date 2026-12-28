@@ -320,6 +320,41 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.25; }
 .wave-scroll { overflow-x: auto; padding: 4px 8px 8px; }
 .wave svg { display: block; font-family: var(--mono); }
 
+/* ---------- memory maps ---------- */
+memory-map { display: block; }
+.memmap { font: 13px/1.5 var(--sans); color: var(--text); padding-bottom: 6px; }
+.mm-controls { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 8px 12px 0; }
+.mm-layers { display: flex; }
+.mm-controls button {
+  padding: 3px 11px; border: 1px solid var(--border-2); background: transparent; color: var(--muted);
+  font-size: 12.5px; cursor: pointer; border-radius: 7px;
+}
+.mm-layers button { border-radius: 0; margin-left: -1px; }
+.mm-layers button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+.mm-layers button:last-child { border-radius: 0 7px 7px 0; }
+.mm-controls button:hover { color: var(--text); }
+.mm-controls button.active { background: var(--panel-2); color: var(--text); }
+.mm-steps { display: flex; align-items: center; gap: 10px; }
+.mm-steps button { min-width: 58px; }
+.mm-steps input { width: 190px; accent-color: var(--accent); }
+.mm-counter { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.mm-label { padding: 10px 12px 0; font-weight: 600; }
+.mm-note { padding: 0 12px; color: var(--muted); }
+.mm-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 12px 4px; font-size: 12px; color: var(--muted); }
+.mm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mm-legend i { width: 11px; height: 11px; border-radius: 2px; }
+.mm-legend i.ramp { width: 90px; }
+.mm-plot { position: relative; width: max-content; }
+.mm-plot canvas { display: block; }
+.mm-tip {
+  position: absolute; pointer-events: none; white-space: nowrap; padding: 3px 9px; border-radius: 6px;
+  background: var(--panel-2); border: 1px solid var(--border-2); color: var(--muted); font-size: 12px;
+}
+.mm-tip b { color: var(--text); }
+.mm-table { padding: 2px 12px 4px; color: var(--muted); font-size: 12.5px; }
+.mm-table summary { cursor: pointer; }
+.mm-table ol { margin: 6px 0 4px; padding-left: 20px; }
+
 /* ---------- pictures (hardware courses) ---------- */
 .pictures { display: flex; flex-wrap: wrap; gap: 12px; padding: 8px 12px 12px; }
 .pictures figure { margin: 0; flex: 0 1 400px; min-width: 0; }

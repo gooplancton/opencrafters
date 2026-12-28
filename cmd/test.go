@@ -61,7 +61,7 @@ directory, including uncommitted changes. Progress is not recorded: use
 			return fmt.Errorf("server returned %s: %s", resp.Status, strings.TrimSpace(string(msg)))
 		}
 		fmt.Println()
-		if _, err := io.Copy(os.Stdout, resp.Body); err != nil {
+		if _, err := io.Copy(newTerminalWriter(os.Stdout), resp.Body); err != nil {
 			return err
 		}
 		if resp.Trailer.Get(server.StatusTrailer) != "passed" {
