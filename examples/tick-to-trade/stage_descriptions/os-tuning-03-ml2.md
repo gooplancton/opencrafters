@@ -13,7 +13,7 @@ Each flag is a bit, so you can combine them with `|`. Think about which ones you
 
 ### Permissions
 
-Locking more than a small amount (`ulimit -l`, often 8 MB) needs the `CAP_IPC_LOCK` capability. OpenCrafters adds it to this course's test container.
+Locking more than a small amount (`ulimit -l`, often 8 MB) needs the `CAP_IPC_LOCK` capability. OpenCrafters adds it to this course's test container. If tests run directly on your Linux machine, raise the limit for your user in `/etc/security/limits.conf` with the line `<user> - memlock unlimited`, and log in again.
 
 ### Tests
 

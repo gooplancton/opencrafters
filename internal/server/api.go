@@ -67,6 +67,14 @@ type courseView struct {
 	TesterError          string          `json:"tester_error,omitempty"`
 	Runner               string          `json:"runner"`                 // "native" or "docker"
 	DockerError          string          `json:"docker_error,omitempty"` // set when the runner is docker and Docker isn't usable
+
+	// On Linux: what to install to run these languages without Docker.
+	InstallForNative []installHint `json:"install_for_native,omitempty"`
+}
+
+type installHint struct {
+	Language languageView `json:"language"`
+	Missing  []string     `json:"missing"`
 }
 
 func langView(slug string) languageView {
@@ -108,7 +116,17 @@ func newCourseView(c *course.Course) courseView {
 	} else {
 		v.TesterReady = true
 	}
-	v.Runner = c.Runner()
+	v.Runner = course.RunnerNative
+	for _, slug := range c.LanguageSlugs() {
+		runner, missing := c.Runner(slug)
+		if runner != course.RunnerDocker {
+			continue
+		}
+		v.Runner = runner
+		if len(missing) > 0 {
+			v.InstallForNative = append(v.InstallForNative, installHint{langView(slug), missing})
+		}
+	}
 	if v.Runner == course.RunnerDocker {
 		if err := dockerStatus(); err != nil {
 			v.DockerError = err.Error()

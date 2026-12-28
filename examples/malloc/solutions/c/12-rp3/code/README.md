@@ -22,8 +22,8 @@ Time to move on to the next stage!
 
 Note: This section is for stages 2 and beyond.
 
-1. Tests run in Docker, on Linux. To build your allocator on your own machine,
-   you need Linux and `gcc (9+)`.
+1. On Linux, tests run directly on your machine. Elsewhere they run in Docker.
+   To build your allocator on your own machine, you need Linux and `gcc (9+)`.
 1. Run `./your_program.sh <command>` to run any command with your allocator,
    for example `./your_program.sh ls -l`. The code is in `src/allocator.c`.
    Until the last base stages, most commands will crash.

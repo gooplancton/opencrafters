@@ -1,9 +1,11 @@
 # OpenCrafters settings for this course.
 #
-# The OS tuning stages need a Linux kernel, so tests run in Docker on every
-# platform (on macOS, use Docker Desktop or Colima). On Linux you can run
-# them natively instead with OPENCRAFTERS_RUNNER=native.
+# The OS tuning stages need a Linux kernel. On Linux, tests run directly on your
+# machine. Two stages then need permissions that the container has (see their
+# instructions). Elsewhere, tests run in Docker (on macOS: Docker Desktop or Colima).
 runner: docker
+native:
+  requires: [cargo >= 1.80]
 docker:
   capabilities:
     - SYS_NICE   # real-time scheduling (SCHED_FIFO) and CPU affinity

@@ -9,8 +9,9 @@ CPU pinning, real-time scheduling, locked memory and huge pages.
 
 # Running the tests
 
-The tests run in a Linux container, because the later stages tune how Linux
-runs your program. You need Docker: on macOS, Docker Desktop or
+The later stages tune how Linux runs your program. On Linux, tests run directly
+on your machine. Elsewhere they run in a Linux container, and you need Docker:
+on macOS, Docker Desktop or
 [Colima](https://github.com/abiosoft/colima) (`brew install colima docker`,
 then `colima start --cpu 4`).
 

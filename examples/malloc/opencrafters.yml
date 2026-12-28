@@ -1,6 +1,10 @@
 # OpenCrafters settings for this course.
 #
-# Tests run in Docker because the allocator is a Linux shared library (loaded
-# with LD_PRELOAD), and the tests look at Linux's memory statistics. On Linux,
-# OPENCRAFTERS_RUNNER=native works too.
+# The allocator is a Linux shared library (loaded with LD_PRELOAD), and the tests
+# look at Linux's memory statistics. On Linux, tests run directly on your
+# machine. Elsewhere, they need Docker.
 runner: docker
+native:
+  requires: [python3, gcc] # the tester is written in Python and C
+  languages:
+    rust: [cargo >= 1.84]

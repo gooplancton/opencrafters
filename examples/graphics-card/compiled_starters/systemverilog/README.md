@@ -13,8 +13,9 @@ and [Verilator](https://www.veripool.org/verilator/). The tester plays the role
 of the monitor: it turns your outputs back into pictures, and shows you the
 expected one next to yours. For smaller parts, it shows a waveform.
 
-Tests run in Docker, so you don't need to install anything except Docker
-(on macOS: Docker Desktop, or `brew install colima docker && colima start`).
+On Linux with the simulator installed, tests run directly on your machine.
+Otherwise they run in Docker, and Docker is all you need to install (on macOS:
+Docker Desktop, or `brew install colima docker && colima start`).
 
 # Passing the first stage
 

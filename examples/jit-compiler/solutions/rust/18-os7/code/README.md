@@ -31,7 +31,8 @@ Note: This section is for stages 2 and beyond.
 
 # Which machine code?
 
-The tests run in a Linux container with the same architecture as your computer:
+The tests run on Linux: directly on your machine if it runs Linux, and otherwise
+in a container with the same architecture as your computer:
 x86-64 on Intel and AMD machines, arm64 (also called aarch64) on Apple Silicon.
 Generate code for that one; you don't need both. The instructions cover each.
 

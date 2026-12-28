@@ -12,8 +12,9 @@ Your design is simulated cycle by cycle with [Icarus Verilog](https://steveicaru
 the tester drives your module's inputs, checks its outputs on every clock
 cycle, and shows a waveform of what happened when something's wrong.
 
-Tests run in Docker, so you don't need to install anything except Docker
-(on macOS: Docker Desktop, or `brew install colima docker && colima start`).
+On Linux with the simulator installed, tests run directly on your machine.
+Otherwise they run in Docker, and Docker is all you need to install (on macOS:
+Docker Desktop, or `brew install colima docker && colima start`).
 
 # Passing the first stage
 

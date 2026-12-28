@@ -16,7 +16,7 @@ This is powerful and dangerous: a spinning real-time thread can starve everythin
 
 ### Permissions
 
-Real-time scheduling needs the `CAP_SYS_NICE` capability (or a raised `ulimit -r`). OpenCrafters runs this course's tests in Docker with `--cap-add SYS_NICE`. If the tester reports that the environment doesn't allow real-time scheduling, check that your Docker host uses cgroup v2 (Colima and Docker Desktop do).
+Real-time scheduling needs the `CAP_SYS_NICE` capability (or a raised `ulimit -r`). In Docker, OpenCrafters adds it with `--cap-add SYS_NICE`. If tests run directly on your Linux machine, allow it for your user in `/etc/security/limits.conf` with the line `<user> - rtprio 99`, and log in again. You can also set `OPENCRAFTERS_RUNNER=docker`. If the tester reports in Docker that the environment doesn't allow real-time scheduling, check that your Docker host uses cgroup v2 (Colima and Docker Desktop do).
 
 ### Tests
 

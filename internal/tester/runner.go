@@ -23,6 +23,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -66,8 +67,13 @@ func Execute(ctx context.Context, job Job) (bool, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, DefaultTimeout)
 	defer cancel()
-	if job.Course.Runner() == course.RunnerDocker {
-		return runDocker(ctx, job)
+	runner, missing := job.Course.Runner(job.Language)
+	if runner == course.RunnerDocker {
+		ok, err := runDocker(ctx, job)
+		if err != nil && len(missing) > 0 {
+			err = fmt.Errorf("%w\nOn Linux you don't need Docker for this course if you install: %s", err, strings.Join(missing, ", "))
+		}
+		return ok, err
 	}
 	return runNative(ctx, job.TesterDir, job.CodeDir, job.Stages, job.Out)
 }

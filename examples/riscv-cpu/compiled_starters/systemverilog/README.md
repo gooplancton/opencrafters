@@ -14,8 +14,9 @@ the tester loads programs into a simulated memory, compares every instruction
 your CPU completes with a reference model, and shows the first one that went
 wrong with a waveform.
 
-Tests run in Docker, so you don't need to install anything except Docker
-(on macOS: Docker Desktop, or `brew install colima docker && colima start`).
+On Linux with the simulator installed, tests run directly on your machine.
+Otherwise they run in Docker, and Docker is all you need to install (on macOS:
+Docker Desktop, or `brew install colima docker && colima start`).
 
 # Passing the first stage
 

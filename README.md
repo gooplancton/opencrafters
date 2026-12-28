@@ -138,7 +138,7 @@ The first time, this clones the course into `~/.opencrafters/courses` and fetche
 
 You can also install courses without starting the server (`opencrafters course add <url>`), or from the browser: the catalog page has an **Add a challenge** box that takes a git URL or `owner/repo`. Installed courses are loaded by every later `opencrafters serve`.
 
-Tests run natively on your machine (unless the course asks for Docker, see below), so you need the toolchain for the language you pick (the starter's `README.md` and `codecrafters.yml` say which).
+Tests run natively on your machine (unless the course needs Docker, see below), so you need the toolchain for the language you pick (the starter's `README.md` and `codecrafters.yml` say which).
 
 ## How it works
 
@@ -165,16 +165,16 @@ Set `OPENCRAFTERS_HOME` to keep data somewhere other than `~/.opencrafters`.
 A course is a directory in the [course-sdk](https://github.com/codecrafters-io/course-sdk) format. These complete examples ship with this repository:
 
 - [`examples/calculator`](examples/calculator): a small course (5 stages; Go, JavaScript and Python) with a bash tester.
-- [`examples/uart`](examples/uart): **Build your own UART**, a 10-stage beginner hardware course in **SystemVerilog** or **[Spade](https://spade-lang.org)**: combinational logic, registers, clock dividers, shift registers, state machines, a UART transmitter and receiver, and a FIFO. Designs are simulated cycle by cycle with Icarus Verilog (and linted with Verilator) in Docker, and failures come with a waveform, drawn as text in your terminal and as a timing diagram in the web app.
+- [`examples/uart`](examples/uart): **Build your own UART**, a 10-stage beginner hardware course in **SystemVerilog** or **[Spade](https://spade-lang.org)**: combinational logic, registers, clock dividers, shift registers, state machines, a UART transmitter and receiver, and a FIFO. Designs are simulated cycle by cycle with Icarus Verilog (and linted with Verilator) and failures come with a waveform, drawn as text in your terminal and as a timing diagram in the web app.
 - [`examples/fpga-feed-handler`](examples/fpga-feed-handler): **Build your own FPGA feed handler**, the hardware follow-up to the UART course (11 stages, SystemVerilog or Spade): parse raw Ethernet/IPv4/UDP byte streams, decode little-endian market data as it streams in, keep reference prices in block RAM, trade in a pipeline, and send order messages, with wire-to-wire latency budgets counted in clock cycles. It uses the same feed format and strategy as the tick-to-trade course.
 - [`examples/riscv-cpu`](examples/riscv-cpu): **Build your own RISC-V CPU**, a 16-stage hardware course (SystemVerilog or Spade) that goes from an ALU to a single-cycle RV32I core that runs compiled C and prints through a memory-mapped UART, then to a five-stage pipeline with forwarding, stalls, flushes, branch prediction and a cycles-per-instruction budget. Its tester compares every retired instruction with a reference model and names the first one that differs.
 - [`examples/graphics-card`](examples/graphics-card): **Build your own graphics card**, a 15-stage hardware course in SystemVerilog and Spade that sends its picture over HDMI: video timing and a test pattern, then the TMDS encoding, serializers and the complete link, and finally text, scrolling tiles, sprites and Pong. The tester simulates the design at full resolution, plays the monitor on the other end of the cable, and shows the expected picture next to yours in the browser.
-- [`examples/tick-to-trade`](examples/tick-to-trade): **Build your own tick-to-trade engine**, a 13-stage Rust course: a trading engine that reacts to UDP market data with binary orders over TCP, then gets fast (latency percentiles, busy polling, kernel timestamps) and tunes Linux (CPU pinning, `SCHED_FIFO`, `mlockall`, no page faults, huge pages). Its tests run in Docker, so it works on macOS too. Its tester is Rust and checks the OS stages through `/proc`.
+- [`examples/tick-to-trade`](examples/tick-to-trade): **Build your own tick-to-trade engine**, a 13-stage Rust course: a trading engine that reacts to UDP market data with binary orders over TCP, then gets fast (latency percentiles, busy polling, kernel timestamps) and tunes Linux (CPU pinning, `SCHED_FIFO`, `mlockall`, no page faults, huge pages). Its tests run directly on Linux, and in Docker on macOS. Its tester is Rust and checks the OS stages through `/proc`.
 - [`examples/fast-decoder`](examples/fast-decoder): **Build your own FAST decoder**, a 21-stage Rust course that goes from reading pcap files through Ethernet, IPv4 and UDP headers to decoding FIX/FAST market data (presence maps, templates, field operators and repeating groups). Its tester is Python 3 (standard library only) and generates new random captures on every run.
-- [`examples/jit-compiler`](examples/jit-compiler): **Build your own JIT compiler**, an 18-stage Rust course: an interpreter for a small bytecode, then a compiler that writes x86-64 or arm64 machine code into memory and runs it, a register allocator and optimizer, and tiering with on-stack replacement. Its tests run in Docker, and its tester uses `ptrace` to check that the generated code really runs and to count its instructions.
+- [`examples/jit-compiler`](examples/jit-compiler): **Build your own JIT compiler**, an 18-stage Rust course: an interpreter for a small bytecode, then a compiler that writes x86-64 or arm64 machine code into memory and runs it, a register allocator and optimizer, and tiering with on-stack replacement. Its tester uses `ptrace` to check that the generated code really runs and to count its instructions.
 - [`examples/qr-reader`](examples/qr-reader): **Build your own QR code reader**, a 20-stage Rust and TypeScript (Bun) course that goes from raw pixels to text: thresholding, format information, masks, codewords, data modes and interleaved blocks, then Reed-Solomon error correction for damaged symbols, and photos with rotation, perspective, uneven light and noise. Its tester is Python 3 (standard library only) and draws new random images on every run.
 - [`examples/https-server`](examples/https-server): **Build your own HTTPS server**, a 15-stage Rust and TypeScript (Node.js) course that puts TLS 1.3 under a plain HTTP server: records, the handshake, the key schedule, certificates, and finally real clients like curl. Players write the protocol and take the cryptography from a library, and each stage explains the primitives it uses. Its tester is Python 3 (standard library only) with its own TLS client, which names the mistake behind a wrong key or an undecryptable record.
-- [`examples/malloc`](examples/malloc): **Build your own memory allocator**, a 25-stage C and Rust course: a `malloc` that runs real programs like Python and GCC, then extensions that make programs faster by placing blocks well (slabs, cache lines, address order, cache coloring), using huge pages, scaling to many threads without false sharing, and arenas. Its tests run in Docker. Its tester simulates a cache and a TLB and counts instructions, so results are the same on every machine.
+- [`examples/malloc`](examples/malloc): **Build your own memory allocator**, a 25-stage C and Rust course: a `malloc` that runs real programs like Python and GCC, then extensions that make programs faster by placing blocks well (slabs, cache lines, address order, cache coloring), using huge pages, scaling to many threads without false sharing, and arenas. Its tester simulates a cache and a TLB and counts instructions, so results are the same on every machine.
 - [`examples/market-maker`](examples/market-maker): **Build your own market maker**, an 18-stage Python course that needs no knowledge of finance: order books, quotes and profit attribution, then inventory risk (Avellaneda-Stoikov), informed traders (markouts, Glosten-Milgrom, the microprice), fees, queues, news, hedging, and a competition against other market makers. Its tester runs the strategy in simulated markets, new ones every time, and shows where the profit came from.
 - [`examples/llm`](examples/llm): **Build your own LLM**, a 38-stage Python and Rust course based on Andrej Karpathy's [nanochat](https://github.com/karpathy/nanochat): the tokenizer, attention, sampling, a KV cache, chat and a calculator the model can use, up to a conversation with a real model with 561 million weights (a 1.1 GB download). Extensions add watermarks that prove a text came from your model, speculative decoding, 8-bit quantization, and GPU kernels in CUDA C++, which run on the CPU if you don't have an NVIDIA GPU. The tester makes new random models on every run and compares every number with a NumPy reference.
 
@@ -231,9 +231,15 @@ By default, tests run natively. A course that needs a particular OS (like the ti
 runner: docker
 docker:
   capabilities: [SYS_NICE, IPC_LOCK]   # optional, from an allow-list
+native:                                # optional: what it takes to run without Docker on Linux
+  requires: [python3, gcc]
+  languages:
+    rust: [cargo >= 1.84]
 ```
 
-The runner then works like CodeCrafters' remote runner:
+With a `native` section, tests run directly on Linux machines that have all of these commands. If one is missing, they run in Docker, and the course page says what to install. On other systems they always run in Docker. All example courses have this section.
+
+The Docker runner works like CodeCrafters' remote runner:
 
 1. It builds an image from the course's newest `dockerfiles/<buildpack>-<version>.Dockerfile` for the player's language, with the player's code as the build context. The Dockerfile can prefetch dependencies.
 2. It adds a layer containing the tester, and runs `tester/build.sh` if there is one. Docker's layer cache makes both steps nearly free after the first run.
@@ -245,12 +251,12 @@ On macOS, use [Colima](https://github.com/abiosoft/colima) (`brew install colima
 
 | Variable | Effect |
 |---|---|
-| `OPENCRAFTERS_RUNNER=native\|docker` | Overrides the course's runner, e.g. to run a Docker course natively on Linux |
+| `OPENCRAFTERS_RUNNER=native\|docker` | Overrides the choice of runner, e.g. to use Docker on Linux too |
 | `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` | Passed to image builds |
 | `OPENCRAFTERS_DOCKER_BUILD_NETWORK=host` | Builds images on the host network, for proxies that only listen on the host |
 
 ## Differences from CodeCrafters
 
-- Everything runs locally: there are no accounts, and tests run natively unless a course asks for Docker.
+- Everything runs locally: there are no accounts, and tests run natively unless a course needs Docker.
 - All stages are enabled, extensions included; there is no extension picker.
 - There are no code examples, leaderboards or community solutions.

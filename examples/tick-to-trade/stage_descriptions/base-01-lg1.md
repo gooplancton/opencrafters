@@ -35,4 +35,4 @@ The tester will start your program, accept its connection, and check the logon m
 
 ### Notes
 
-- Stages 1 to 5 are about correctness, and run on any OS. The latency and OS tuning stages that follow need Linux, which is why tests run in a Docker container.
+- Stages 1 to 5 are about correctness, and run on any OS. The latency and OS tuning stages that follow need Linux, which is why tests run in a Docker container if you use another OS.

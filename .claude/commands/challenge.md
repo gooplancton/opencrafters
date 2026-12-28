@@ -156,6 +156,16 @@ docker:
   capabilities: [SYS_NICE, IPC_LOCK]   # only SYS_NICE, IPC_LOCK, SYS_RESOURCE, NET_ADMIN
 ```
 
+On Linux, Docker shouldn't be necessary. List the commands that tests need, and they run
+directly on Linux machines that have them:
+
+```yaml
+native:
+  requires: [python3, gcc]       # for all languages
+  languages:
+    rust: [cargo >= 1.84]        # in addition
+```
+
 and a `dockerfiles/<buildpack>-<version>.Dockerfile` per language. The player's code is
 the build context, so the Dockerfile can prefetch dependencies (copy `Cargo.toml` and
 `Cargo.lock`, run `cargo fetch`). It must include everything the tester needs at run time

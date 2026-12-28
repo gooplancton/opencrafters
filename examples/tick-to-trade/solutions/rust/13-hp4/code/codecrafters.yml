@@ -4,5 +4,5 @@
 # unless you really need them.
 debug: false
 
-# The Rust version used to run your code (the tests run in Docker).
+# The Rust version used to run your code (the version in the Docker image).
 buildpack: rust-1.100
