@@ -1,0 +1,3 @@
+attributes:
+  required_executable: "gcc (9+)"
+  user_editable_file: "src/allocator.c"

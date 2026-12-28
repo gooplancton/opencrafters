@@ -1,0 +1,230 @@
+slug: "malloc"
+name: "Build your own memory allocator"
+short_name: "memory allocator"
+release_status: "beta"
+
+description_md: |-
+  Every program calls `malloc`, and few people know what happens inside. In this challenge
+  you'll build a memory allocator that real programs can use, and then make it fast.
+
+  Along the way you'll learn about virtual memory, fragmentation, cache lines, the TLB,
+  huge pages, false sharing and lock-free fast paths.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about virtual memory, caches, the TLB and huge pages
+
+completion_percentage: 15
+
+languages:
+  - slug: "c"
+  - slug: "rust"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Huge pages"
+  sample_extension_idea_description: "An allocator that packs blocks into 2 MiB pages, for fewer TLB misses"
+
+extensions:
+  - slug: "locality"
+    name: "Cache Locality"
+    description_markdown: |
+      In this challenge extension you'll decide where blocks go in memory, so that programs run
+      faster when they use them.
+
+      Along the way you'll learn about slabs, cache lines, cache sets, and why free lists
+      scramble memory over time.
+
+  - slug: "hugepages"
+    name: "Huge Pages"
+    description_markdown: |
+      In this challenge extension you'll use 2 MiB pages to avoid TLB misses, keep them well filled,
+      and give them back to the operating system.
+
+      Along the way you'll learn about address translation, transparent huge pages and
+      fragmentation over time.
+
+  - slug: "threads"
+    name: "Scaling to Many Threads"
+    description_markdown: |
+      In this challenge extension you'll let threads allocate without waiting for each other.
+
+      Along the way you'll learn about thread caches, atomic instructions, producer-consumer
+      workloads and false sharing.
+
+  - slug: "arenas"
+    name: "Arenas"
+    description_markdown: |
+      In this challenge extension you'll add a second interface, for blocks that are freed together.
+
+      Along the way you'll learn how servers and compilers use lifetimes to allocate faster than
+      any general-purpose allocator can.
+
+stages:
+  # --- A working allocator ---
+  - slug: "mm1"
+    name: "Get memory from the system"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll implement `malloc` by asking the operating system for new pages every time.
+
+  - slug: "bp2"
+    name: "Share pages between blocks"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll cut large chunks of memory into blocks, instead of using whole pages for each.
+
+  - slug: "fr3"
+    name: "Reuse freed blocks"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll implement `free`, with headers and a free list.
+
+  - slug: "sp4"
+    name: "Split blocks"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll use a part of a large free block, and keep the rest.
+
+  - slug: "co5"
+    name: "Merge free neighbors"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll turn small free blocks that lie next to each other into large ones.
+
+  - slug: "ca6"
+    name: "Zeroed memory"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll implement `calloc`, without writing zeros that are already there.
+
+  - slug: "re7"
+    name: "Resize blocks"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll implement `realloc`, and avoid copying when a block can grow in place.
+
+  - slug: "al8"
+    name: "Aligned blocks"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll implement `aligned_alloc`, `posix_memalign` and `malloc_usable_size`.
+
+  - slug: "sc9"
+    name: "Find a block quickly"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll organize free blocks by size, so that `malloc` doesn't have to search.
+
+  - slug: "lg1"
+    name: "Give large blocks back"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll map large blocks separately, and unmap them when they're freed.
+
+  - slug: "th2"
+    name: "Work with threads"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll make your allocator safe for programs with several threads.
+
+  - slug: "rp3"
+    name: "Run real programs"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll run Python, GCC and other real programs with your allocator.
+
+  # --- Cache locality ---
+  - slug: "sl4"
+    name: "Group blocks by size"
+    difficulty: hard
+    primary_extension_slug: "locality"
+    marketing_md: |-
+      In this stage, you'll allocate small blocks from slabs, so that blocks used together share pages.
+
+  - slug: "hl5"
+    name: "Remove the headers"
+    difficulty: hard
+    primary_extension_slug: "locality"
+    marketing_md: |-
+      In this stage, you'll move the bookkeeping away from the blocks, and fit up to twice as many into a cache line.
+
+  - slug: "ao6"
+    name: "Allocate in address order"
+    difficulty: medium
+    primary_extension_slug: "locality"
+    marketing_md: |-
+      In this stage, you'll keep new blocks next to each other, even after millions of calls to `free`.
+
+  - slug: "cc7"
+    name: "Spread blocks over cache sets"
+    difficulty: medium
+    primary_extension_slug: "locality"
+    marketing_md: |-
+      In this stage, you'll use cache coloring, so that blocks of the same size don't push each other out of the cache.
+
+  # --- Huge pages ---
+  - slug: "hp8"
+    name: "Use huge pages"
+    difficulty: medium
+    primary_extension_slug: "hugepages"
+    marketing_md: |-
+      In this stage, you'll use 2 MiB pages for small blocks and nearly eliminate TLB misses.
+
+  - slug: "ff9"
+    name: "Fill the fullest pages first"
+    difficulty: hard
+    primary_extension_slug: "hugepages"
+    marketing_md: |-
+      In this stage, you'll choose where new blocks go, so that a program's memory stays compact after a peak.
+
+  - slug: "rm1"
+    name: "Give memory back"
+    difficulty: medium
+    primary_extension_slug: "hugepages"
+    marketing_md: |-
+      In this stage, you'll return unused huge pages to the system, but not the ones the program needs again soon.
+
+  # --- Threads ---
+  - slug: "tc2"
+    name: "Allocate without locks"
+    difficulty: hard
+    primary_extension_slug: "threads"
+    marketing_md: |-
+      In this stage, you'll give every thread its own free blocks, so that most calls need no lock.
+
+  - slug: "pc3"
+    name: "Blocks that change threads"
+    difficulty: medium
+    primary_extension_slug: "threads"
+    marketing_md: |-
+      In this stage, you'll handle programs that allocate in one thread and free in another.
+
+  - slug: "te4"
+    name: "Threads that end"
+    difficulty: medium
+    primary_extension_slug: "threads"
+    marketing_md: |-
+      In this stage, you'll recycle the memory of threads that are gone.
+
+  - slug: "fs5"
+    name: "Avoid false sharing"
+    difficulty: hard
+    primary_extension_slug: "threads"
+    marketing_md: |-
+      In this stage, you'll make sure that blocks of different threads never share a cache line.
+
+  # --- Arenas ---
+  - slug: "ar6"
+    name: "Free everything at once"
+    difficulty: medium
+    primary_extension_slug: "arenas"
+    marketing_md: |-
+      In this stage, you'll implement arenas: groups of blocks that lie together and are freed together.
+
+  - slug: "ar7"
+    name: "Reuse an arena"
+    difficulty: easy
+    primary_extension_slug: "arenas"
+    marketing_md: |-
+      In this stage, you'll reset arenas, so that every request runs in memory that is already in the cache.

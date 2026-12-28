@@ -1,0 +1,6 @@
+# OpenCrafters settings for this course.
+#
+# Tests run in Docker because the allocator is a Linux shared library (loaded
+# with LD_PRELOAD), and the tests look at Linux's memory statistics. On Linux,
+# OPENCRAFTERS_RUNNER=native works too.
+runner: docker
