@@ -1,0 +1,9 @@
+# OpenCrafters settings for this course.
+#
+# The profiler uses Linux interfaces (ptrace and /proc). On Linux, tests run
+# directly on your machine. Elsewhere, they need Docker.
+runner: docker
+native:
+  requires: [python3, gcc >= 11] # the tester compiles the programs to profile
+  languages:
+    rust: [cargo >= 1.82]

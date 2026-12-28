@@ -1,0 +1,179 @@
+slug: "profiler"
+name: "Build your own profiler"
+short_name: "profiler"
+release_status: "beta"
+
+description_md: |-
+  A profiler shows where a program spends its time. In this challenge you'll build one that
+  works on any Linux program, without changing or recompiling it.
+
+  Along the way you'll learn about ELF files, ptrace, address spaces, stack unwinding, flame
+  graphs, DWARF debug information and top-down analysis.
+
+# Keep this under 70 characters
+short_description_md: |-
+  Learn about ptrace, stack unwinding, DWARF and flame graphs
+
+completion_percentage: 20
+
+languages:
+  - slug: "c"
+  - slug: "rust"
+
+marketing:
+  difficulty: hard
+  sample_extension_idea_title: "Unwinding without frame pointers"
+  sample_extension_idea_description: "A profiler that finds the callers of optimized code with unwind tables"
+
+extensions:
+  - slug: "unwinding"
+    name: "Unwinding Optimized Code"
+    description_markdown: |
+      In this challenge extension you'll follow the stack of programs that were compiled without
+      frame pointers, which is what most programs are.
+
+      Along the way you'll learn about DWARF call frame information, the tables that C++
+      exceptions and debuggers use too.
+
+  - slug: "lines"
+    name: "Source Lines"
+    description_markdown: |
+      In this challenge extension you'll show the exact lines of source code that take the most time.
+
+      Along the way you'll learn how debug information maps instructions to lines, in the form of
+      a program for a tiny machine.
+
+  - slug: "causes"
+    name: "Finding the Cause"
+    description_markdown: |
+      In this challenge extension you'll go from where a program is slow to why.
+
+      Along the way you'll learn about off-CPU time, comparing profiles, and top-down analysis with
+      the CPU's performance counters.
+
+stages:
+  # --- A sampling profiler ---
+  - slug: "tm1"
+    name: "Time a program"
+    difficulty: very_easy
+    marketing_md: |-
+      In this stage, you'll run a program and measure how much time and CPU time it takes.
+
+  - slug: "sy2"
+    name: "Read the symbol table"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll read ELF files, and list the functions in them.
+
+  - slug: "rs3"
+    name: "Resolve addresses"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll find the function that an address belongs to.
+
+  - slug: "pt4"
+    name: "Stop a running program"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll stop a program with `ptrace`, and find out which function it's in.
+
+  - slug: "pi5"
+    name: "Find code in memory"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll handle programs and libraries that are loaded at random addresses.
+
+  - slug: "sm6"
+    name: "Take many samples"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll sample a program hundreds of times per second, and print a profile.
+
+  - slug: "cp7"
+    name: "Leave waiting programs alone"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll only sample a program while it uses the CPU.
+
+  - slug: "th8"
+    name: "Profile all threads"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll follow every thread that a program starts.
+
+  - slug: "fp9"
+    name: "Walk the stack"
+    difficulty: hard
+    marketing_md: |-
+      In this stage, you'll find the callers of a function with frame pointers.
+
+  - slug: "rp1"
+    name: "Self and total time"
+    difficulty: easy
+    marketing_md: |-
+      In this stage, you'll summarize call stacks by function, and handle recursion.
+
+  - slug: "fg2"
+    name: "Draw a flame graph"
+    difficulty: medium
+    marketing_md: |-
+      In this stage, you'll turn call stacks into a flame graph, as an SVG picture.
+
+  # --- Unwinding optimized code ---
+  - slug: "eh1"
+    name: "Read .eh_frame"
+    difficulty: hard
+    primary_extension_slug: "unwinding"
+    marketing_md: |-
+      In this stage, you'll find the unwind information of a function.
+
+  - slug: "cf2"
+    name: "Run unwind instructions"
+    difficulty: hard
+    primary_extension_slug: "unwinding"
+    marketing_md: |-
+      In this stage, you'll run the small programs that say where the return address is.
+
+  - slug: "uw3"
+    name: "Unwind with tables"
+    difficulty: hard
+    primary_extension_slug: "unwinding"
+    marketing_md: |-
+      In this stage, you'll walk the stack of programs without frame pointers.
+
+  # --- Source lines ---
+  - slug: "ln1"
+    name: "Decode the line table"
+    difficulty: hard
+    primary_extension_slug: "lines"
+    marketing_md: |-
+      In this stage, you'll find the source line of an instruction in DWARF debug information.
+
+  - slug: "an2"
+    name: "Find hot lines"
+    difficulty: easy
+    primary_extension_slug: "lines"
+    marketing_md: |-
+      In this stage, you'll show which source lines take the most time.
+
+  # --- Finding the cause ---
+  - slug: "wl1"
+    name: "Profile waiting time"
+    difficulty: medium
+    primary_extension_slug: "causes"
+    marketing_md: |-
+      In this stage, you'll show what threads wait for, with wall-clock profiling.
+
+  - slug: "df2"
+    name: "Compare two profiles"
+    difficulty: easy
+    primary_extension_slug: "causes"
+    marketing_md: |-
+      In this stage, you'll show which functions got slower between two versions.
+
+  - slug: "td3"
+    name: "Top-down analysis"
+    difficulty: easy
+    primary_extension_slug: "causes"
+    marketing_md: |-
+      In this stage, you'll use performance counters to tell why the CPU is slow.
