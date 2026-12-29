@@ -106,8 +106,9 @@ class AnsiRenderer {
       if (m[3] === "7777") out += renderWaveform(m[4]);
       // OSC 7779 carries pictures (base64 JSON), e.g. what a graphics card should show and what it shows.
       if (m[3] === "7779") out += renderImages(m[4]);
-      // OSC 7780 carries a memory map (base64 of zlib-compressed JSON), drawn by the <memory-map> element.
-      if (m[3] === "7780" && /^[A-Za-z0-9+/=]+$/.test(m[4])) out += `<memory-map data-map="${m[4]}"></memory-map>`;
+      // OSC 7780 carries a memory map and 7781 a cache replay (base64 of zlib-compressed JSON), drawn by their own elements.
+      const picture = { 7780: "memory-map", 7781: "cache-replay" }[m[3]];
+      if (picture && /^[A-Za-z0-9+/=]+$/.test(m[4])) out += `<${picture} data-content="${m[4]}"></${picture}>`;
       // OSC 7778 hide/show: text meant for terminals only (e.g. a text waveform).
       if (m[3] === "7778") this.hidden = m[4] === "hide";
     }
@@ -225,88 +226,139 @@ function renderImages(b64) {
   return `<div class="wave"><div class="wave-title">${esc(p.title || "Picture")}</div><div class="pictures">${figures}</div></div>`;
 }
 
-// ---------------------------------------------------------------- memory maps
+// ---------------------------------------------------------------- pictures of memory
 
-// <memory-map data-map="..."> draws which parts of memory are used, and how it
-// changes. It's an element of its own because logs are kept and inserted as HTML:
-// it draws itself whenever that happens. The format is described in the README.
-const MAP_RAMP = ["#0e3d7e", "#0f4a96", "#1757ac", "#1b64be", "#2370cd", "#257de0", "#338ced", "#519ced", "#6aabf1", "#84b9f3", "#9dc8f7", "#b6d5f8", "#cce3fd"];
-const MAP_KINDS = ["#338ced", "#e76624", "#00a888"]; // any two can be told apart, also by colorblind people
-const MAP_SEVERAL = "#efefef";
-const MAP_EMPTY = "#1b2030";
+// Creates an element. Text from testers is never treated as HTML.
+function make(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
 
-class MemoryMap extends HTMLElement {
+function makeSwatch(color, text, cls = "") {
+  const item = make("span");
+  const mark = make("i", cls);
+  mark.style.background = color;
+  item.append(mark, text);
+  return item;
+}
+
+function makeButtons(label, names, choose) {
+  const group = make("div", "mm-layers");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", label);
+  const buttons = names.map((name, i) => {
+    const b = make("button", "", name);
+    b.addEventListener("click", () => choose(i));
+    group.append(b);
+    return b;
+  });
+  const select = (i) => buttons.forEach((b, k) => { b.classList.toggle("active", i === k); b.setAttribute("aria-pressed", i === k); });
+  return { group, select };
+}
+
+// Pictures are elements of their own because logs are kept and inserted as HTML:
+// they draw themselves whenever that happens. Subclasses have build(), which
+// fills the element from this.content, and stop() for their animation.
+class LogPicture extends HTMLElement {
   async connectedCallback() {
-    if (this.map) return;
+    if (this.content) return;
     try {
-      const bytes = Uint8Array.from(atob(this.dataset.map), (c) => c.charCodeAt(0));
+      const bytes = Uint8Array.from(atob(this.dataset.content), (c) => c.charCodeAt(0));
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
-      this.map = await new Response(stream).json();
+      this.content = await new Response(stream).json();
       const term = this.closest("#terminal");
       const atBottom = term && term.scrollHeight - term.scrollTop - term.clientHeight < 40;
       this.build();
       if (atBottom) scrollTerminal(true);
     } catch (err) {
-      this.textContent = `This memory map can't be shown: ${err.message}`;
+      this.textContent = `This picture can't be shown: ${err.message}`;
     }
   }
 
   disconnectedCallback() { this.stop(); }
 
+  // A canvas with a tooltip on top, which scrolls if there's no space.
+  makePlot() {
+    this.canvas = make("canvas");
+    this.canvas.setAttribute("role", "img");
+    this.tip = make("div", "mm-tip");
+    this.tip.hidden = true;
+    const plot = make("div", "mm-plot");
+    plot.append(this.canvas, this.tip);
+    const scroll = make("div", "wave-scroll");
+    scroll.append(plot);
+    return scroll;
+  }
+
+  // Sets the canvas to this.width x this.height, sharp on any screen.
+  startDrawing() {
+    const scale = window.devicePixelRatio || 1;
+    this.canvas.width = this.width * scale;
+    this.canvas.height = this.height * scale;
+    this.canvas.style.width = `${this.width}px`;
+    this.canvas.style.height = `${this.height}px`;
+    const g = this.canvas.getContext("2d");
+    g.scale(scale, scale);
+    g.font = "10px ui-monospace, Menlo, Consolas, monospace";
+    g.textBaseline = "middle";
+    return g;
+  }
+
+  showTip(x, y, size, value, rest) {
+    this.tip.replaceChildren(make("b", "", value), ` ${rest}`);
+    const right = x > this.width / 2; // stay inside
+    this.tip.style.left = right ? "auto" : `${x + size + 4}px`;
+    this.tip.style.right = right ? `${this.width - x + 4}px` : "auto";
+    this.tip.style.top = `${Math.max(0, Math.min(y - 8, this.height - 30))}px`;
+    this.tip.hidden = false;
+  }
+}
+
+// ---------------------------------------------------------------- memory maps
+
+// <memory-map> draws which parts of memory are used, and how it changes. The
+// format is described in the README.
+const MAP_RAMP = ["#0e3d7e", "#0f4a96", "#1757ac", "#1b64be", "#2370cd", "#257de0", "#338ced", "#519ced", "#6aabf1", "#84b9f3", "#9dc8f7", "#b6d5f8", "#cce3fd"];
+const MAP_KINDS = ["#338ced", "#e76624", "#00a888"]; // any two can be told apart, also by colorblind people
+const MAP_SEVERAL = "#efefef";
+const MAP_EMPTY = "#1b2030";
+const MAP_FILLED = "#2b4a78"; // holds a line, but nothing happens there right now
+const MAP_HEAT = ["#5c2c14", "#7a3818", "#99451b", "#b8521f", "#e76624", "#f0854c", "#f7a77c", "#fcccb0"]; // the same hue as a miss
+
+class MemoryMap extends LogPicture {
   build() {
-    const map = this.map;
-    const el = (tag, cls, text) => {
-      const e = document.createElement(tag);
-      if (cls) e.className = cls;
-      if (text !== undefined) e.textContent = text; // never HTML: it comes from a tester
-      return e;
-    };
+    const map = (this.map = this.content);
     this.frame = 0;
     this.layer = 0;
     // All tiles that appear in any frame, by address.
     this.tiles = [...new Set(map.frames.flatMap((f) => Object.keys(f.tiles)))].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
 
-    const box = el("div", "wave memmap");
-    box.append(el("div", "wave-title", map.title));
-
-    const controls = el("div", "mm-controls");
+    const box = make("div", "wave memmap");
+    box.append(make("div", "wave-title", map.title));
+    const controls = make("div", "mm-controls");
     if (map.layers.length > 1) {
-      const group = el("div", "mm-layers");
-      group.setAttribute("role", "group");
-      group.setAttribute("aria-label", "What the colors show");
-      this.layerButtons = map.layers.map((layer, i) => {
-        const b = el("button", "", layer.name);
-        b.addEventListener("click", () => { this.layer = i; this.update(); });
-        group.append(b);
-        return b;
-      });
-      controls.append(group);
+      this.layers = makeButtons("What the colors show", map.layers.map((l) => l.name), (i) => { this.layer = i; this.update(); });
+      controls.append(this.layers.group);
     }
     if (map.frames.length > 1) {
-      const steps = el("div", "mm-steps");
-      this.play = el("button", "", "Play");
+      const steps = make("div", "mm-steps");
+      this.play = make("button", "", "Play");
       this.play.addEventListener("click", () => (this.timer ? this.stop() : this.start()));
-      this.slider = el("input");
+      this.slider = make("input");
       Object.assign(this.slider, { type: "range", min: 0, max: map.frames.length - 1, step: 1, value: 0 });
       this.slider.setAttribute("aria-label", "Step");
       this.slider.addEventListener("input", () => { this.stop(); this.frame = Number(this.slider.value); this.update(); });
-      this.counter = el("span", "mm-counter");
+      this.counter = make("span", "mm-counter");
       steps.append(this.play, this.slider, this.counter);
       controls.append(steps);
     }
-    this.label = el("div", "mm-label");
-    this.note = el("div", "mm-note");
-    this.legend = el("div", "mm-legend");
-    this.canvas = el("canvas");
+    this.label = make("div", "mm-label");
+    this.note = make("div", "mm-note");
+    this.legend = make("div", "mm-legend");
+    const plot = this.makePlot();
     this.canvas.tabIndex = 0;
-    this.canvas.setAttribute("role", "img");
-    this.tip = el("div", "mm-tip");
-    this.tip.hidden = true;
-    const plot = el("div", "mm-plot");
-    plot.append(this.canvas, this.tip);
-    const scroll = el("div", "wave-scroll");
-    scroll.append(plot);
-
     this.canvas.addEventListener("pointermove", (e) => {
       const r = this.canvas.getBoundingClientRect();
       this.point(this.cellAt(e.clientX - r.left, e.clientY - r.top));
@@ -322,15 +374,15 @@ class MemoryMap extends HTMLElement {
       if (at >= 0 && at < this.tiles.length * cells) this.point({ tile: Math.floor(at / cells), cell: at % cells });
     });
 
-    const table = el("details", "mm-table");
-    table.append(el("summary", "", "All steps as text"));
-    const list = el("ol");
-    for (const f of map.frames) list.append(el("li", "", `${f.label}: ${f.note}`));
-    table.append(list);
-
-    box.append(controls, this.label, this.note, this.legend, scroll);
-    if (!map.complete) box.append(el("div", "mm-note", `Only ${this.tiles.length} of the ${this.size(map.tile)} parts of memory are shown.`));
-    if (map.frames.length > 1) box.append(table);
+    box.append(controls, this.label, this.note, this.legend, plot);
+    if (!map.complete) box.append(make("div", "mm-note", `Only ${this.tiles.length} of the ${this.size(map.tile)} parts of memory are shown.`));
+    if (map.frames.length > 1) {
+      const table = make("details", "mm-table");
+      const list = make("ol");
+      for (const f of map.frames) list.append(make("li", "", `${f.label}: ${f.note}`));
+      table.append(make("summary", "", "All steps as text"), list);
+      box.append(table);
+    }
     this.replaceChildren(box);
     this.update();
   }
@@ -407,20 +459,14 @@ class MemoryMap extends HTMLElement {
     if (!at) return;
     const { cell, columns } = this.map;
     const address = BigInt(this.tiles[at.tile]) + BigInt(at.cell * cell);
-    const strong = document.createElement("b");
-    strong.textContent = this.describe(this.value(at.tile, at.cell));
-    this.tip.replaceChildren(strong, document.createTextNode(` 0x${address.toString(16)}, ${this.size(cell)}${cell < 1024 ? "s" : ""}`));
     const x = this.left + (at.cell % columns) * this.pitch, y = this.tops[at.tile] + Math.floor(at.cell / columns) * this.pitch;
-    const right = x > this.width / 2; // stay inside
-    this.tip.style.left = right ? "auto" : `${x + this.pitch + 4}px`;
-    this.tip.style.right = right ? `${this.width - x + 4}px` : "auto";
-    this.tip.style.top = `${Math.max(0, Math.min(y - 8, this.height - 30))}px`;
+    this.showTip(x, y, this.pitch, this.describe(this.value(at.tile, at.cell)), `0x${address.toString(16)}, ${this.size(cell)}${cell < 1024 ? "s" : ""}`);
   }
 
   update() {
     const { frames, layers } = this.map;
     const frame = frames[this.frame], layer = layers[this.layer];
-    this.layerButtons?.forEach((b, i) => { b.classList.toggle("active", i === this.layer); b.setAttribute("aria-pressed", i === this.layer); });
+    this.layers?.select(this.layer);
     if (this.slider) {
       this.slider.value = this.frame;
       this.slider.setAttribute("aria-valuetext", frame.label);
@@ -430,23 +476,15 @@ class MemoryMap extends HTMLElement {
     this.note.textContent = frame.note;
     this.canvas.setAttribute("aria-label", `${this.map.title} ${frame.label}: ${frame.note}`);
 
-    const swatch = (color, text, cls = "") => {
-      const item = document.createElement("span");
-      const mark = document.createElement("i");
-      mark.style.background = color;
-      if (cls) mark.className = cls;
-      item.append(mark, document.createTextNode(text));
-      return item;
-    };
-    const items = [swatch(MAP_EMPTY, "no block")];
+    const items = [makeSwatch(MAP_EMPTY, "no block")];
     if (layer.type === "scale") {
       const ends = [layer.low ?? `0${layer.unit || ""}`, layer.high ?? `${layer.top}${layer.unit || ""}`];
-      const ramp = swatch(`linear-gradient(90deg, ${MAP_RAMP.join(",")})`, ends[1], "ramp");
-      ramp.prepend(document.createTextNode(ends[0]));
+      const ramp = makeSwatch(`linear-gradient(90deg, ${MAP_RAMP.join(",")})`, ends[1], "ramp");
+      ramp.prepend(ends[0]);
       items.push(ramp);
     } else {
-      layer.labels.forEach((text, i) => items.push(swatch(MAP_KINDS[i], text)));
-      if (layer.several) items.push(swatch(MAP_SEVERAL, layer.several));
+      layer.labels.forEach((text, i) => items.push(makeSwatch(MAP_KINDS[i], text)));
+      if (layer.several) items.push(makeSwatch(MAP_SEVERAL, layer.several));
     }
     this.legend.replaceChildren(...items);
     this.layout();
@@ -455,15 +493,7 @@ class MemoryMap extends HTMLElement {
 
   draw() {
     const { cell, tile, columns } = this.map;
-    const scale = window.devicePixelRatio || 1;
-    this.canvas.width = this.width * scale;
-    this.canvas.height = this.height * scale;
-    this.canvas.style.width = `${this.width}px`;
-    this.canvas.style.height = `${this.height}px`;
-    const g = this.canvas.getContext("2d");
-    g.scale(scale, scale);
-    g.font = "10px ui-monospace, Menlo, Consolas, monospace";
-    g.textBaseline = "middle";
+    const g = this.startDrawing();
     const cells = tile / cell, size = this.pitch - 1;
     this.tiles.forEach((address, t) => {
       const top = this.tops[t];
@@ -483,6 +513,240 @@ class MemoryMap extends HTMLElement {
   }
 }
 customElements.define("memory-map", MemoryMap);
+
+// ---------------------------------------------------------------- cache replays
+
+// <cache-replay> plays the addresses that a program reads through simulated
+// caches. A TLB is a cache too: its "lines" are pages. The format is described
+// in the README.
+const NOT_USED = 0, HIT = 1, FIRST = 2, PUSHED_OUT = 3;
+const READ_COLORS = [MAP_EMPTY, MAP_KINDS[0], MAP_KINDS[2], MAP_KINDS[1]];
+const READ_NAMES = ["not used", "hit", "first miss", "repeated miss, it had been pushed out"];
+
+// A cache whose sets replace the line that wasn't used for the longest time.
+class SimulatedCache {
+  constructor(shape) {
+    this.shape = shape;
+    this.sets = Array.from({ length: shape.sets }, () => Array(shape.places).fill(null)); // {line, used}
+    this.pushedOut = Array(shape.sets).fill(0); // misses of lines that had been there before, by set
+    this.seen = new Set();
+    this.clock = 0;
+  }
+  read(address) {
+    const line = Math.floor(address / this.shape.line);
+    const set = line % this.shape.sets, places = this.sets[set];
+    this.clock++;
+    let place = places.findIndex((p) => p?.line === line);
+    let result = HIT;
+    if (place < 0) {
+      result = this.seen.has(line) ? PUSHED_OUT : FIRST;
+      if (result === PUSHED_OUT) this.pushedOut[set]++;
+      this.seen.add(line);
+      place = places.indexOf(null);
+      if (place < 0) place = places.reduce((oldest, p, i) => (p.used < places[oldest].used ? i : oldest), 0);
+    }
+    places[place] = { line, used: this.clock };
+    return { result, set, place };
+  }
+}
+
+class CacheReplay extends LogPicture {
+  build() {
+    const { title, caches, cases } = this.content;
+    for (const c of cases) {
+      c.reads = [c.start];
+      for (const step of c.steps) c.reads.push(c.reads[c.reads.length - 1] + step);
+      // What happens in each cache, for each read.
+      c.results = caches.map((shape) => {
+        const cache = new SimulatedCache(shape);
+        return c.reads.map((address, i) => (this.uses(shape, c, i) ? cache.read(address).result : NOT_USED));
+      });
+    }
+    this.shown = caches.filter((_, k) => cases.some((c) => c.results[k].some((r) => r !== NOT_USED)));
+    this.current = 0;
+    this.step = cases[0].reads.length; // start with the result, which says the most
+
+    const box = make("div", "wave memmap");
+    box.append(make("div", "wave-title", title));
+    const controls = make("div", "mm-controls");
+    if (cases.length > 1) {
+      this.tabs = makeButtons("What is read", cases.map((c) => c.label), (i) => {
+        this.stop();
+        this.current = i;
+        this.step = cases[i].reads.length;
+        this.update();
+      });
+      controls.append(this.tabs.group);
+    }
+    const steps = make("div", "mm-steps");
+    this.play = make("button", "", "Play");
+    this.play.addEventListener("click", () => (this.timer ? this.stop() : this.start()));
+    this.slider = make("input");
+    Object.assign(this.slider, { type: "range", min: 0, step: 1 });
+    this.slider.setAttribute("aria-label", "Read");
+    this.slider.addEventListener("input", () => { this.stop(); this.step = Number(this.slider.value); this.update(); });
+    this.counter = make("span", "mm-counter");
+    steps.append(this.play, this.slider, this.counter);
+    controls.append(steps);
+
+    const legend = make("div", "mm-legend");
+    legend.append(...[HIT, FIRST, PUSHED_OUT].map((r) => makeSwatch(READ_COLORS[r], READ_NAMES[r])), makeSwatch(MAP_FILLED, "in the cache"), makeSwatch(MAP_EMPTY, "empty"));
+    this.label = make("div", "mm-label");
+    this.summary = make("div", "mm-note");
+    const plot = this.makePlot();
+    this.canvas.addEventListener("pointermove", (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      this.point(e.clientX - r.left, e.clientY - r.top);
+    });
+    this.canvas.addEventListener("pointerleave", () => (this.tip.hidden = true));
+    this.canvas.addEventListener("click", (e) => {
+      const r = this.canvas.getBoundingClientRect();
+      const area = this.areaAt(e.clientX - r.left, e.clientY - r.top);
+      if (area?.read !== undefined) { this.stop(); this.step = area.read + 1; this.update(); }
+    });
+
+    box.append(controls, this.label, this.summary, legend, plot);
+    if (cases.length > 1) {
+      const table = make("details", "mm-table");
+      const list = make("ul");
+      cases.forEach((c, i) => list.append(make("li", "", `${c.label}: ${this.describe(i, c.reads.length)}`)));
+      table.append(make("summary", "", "All results as text"), list);
+      box.append(table);
+    }
+    this.replaceChildren(box);
+    this.update();
+  }
+
+  // Pages of different sizes have their own TLBs.
+  uses(shape, c, i) { return !shape.pages || (shape.pages === "large") === (c.large?.[i] === "1"); }
+
+  describe(index, step) {
+    const c = this.content.cases[index];
+    return this.shown.flatMap((shape) => {
+      const results = c.results[this.content.caches.indexOf(shape)].slice(0, step);
+      const count = (r) => results.filter((x) => x === r).length;
+      if (results.every((r) => r === NOT_USED)) return [];
+      const misses = count(FIRST) + count(PUSHED_OUT);
+      return `${shape.name}: ${misses.toLocaleString("en")} miss${misses === 1 ? "" : "es"}, ${count(PUSHED_OUT).toLocaleString("en")} repeated`;
+    }).join(". ") || "Nothing was read yet";
+  }
+
+  start() {
+    const total = this.content.cases[this.current].reads.length;
+    if (this.step >= total) this.step = 0;
+    const jump = Math.max(1, Math.round(total / 250)); // about 10 seconds
+    this.timer = setInterval(() => {
+      this.step = Math.min(total, this.step + jump);
+      this.update();
+      if (this.step === total) this.stop();
+    }, 40);
+    this.play.textContent = "Pause";
+  }
+
+  stop() {
+    clearInterval(this.timer);
+    this.timer = null;
+    if (this.play) this.play.textContent = "Play";
+  }
+
+  update() {
+    const c = this.content.cases[this.current], total = c.reads.length;
+    this.tabs?.select(this.current);
+    this.slider.max = total;
+    this.slider.value = this.step;
+    this.slider.setAttribute("aria-valuetext", `after ${this.step} of ${total} reads`);
+    this.counter.textContent = `${this.step.toLocaleString("en")} of ${total.toLocaleString("en")} reads`;
+    this.label.textContent = c.label;
+    this.summary.textContent = this.describe(this.current, this.step);
+    this.canvas.setAttribute("aria-label", `${this.content.title} ${c.label}. ${this.summary.textContent}`);
+    this.tip.hidden = true;
+    this.draw();
+  }
+
+  draw() {
+    const c = this.content.cases[this.current];
+    const left = 128, pitch = 11, size = 10, small = 5, perRow = 128;
+    const stripRows = Math.ceil(Math.max(...this.content.cases.map((x) => x.reads.length)) / perRow); // the same for all, so nothing jumps
+    this.areas = []; // for tooltips and clicks: {x, y, size, value, text, read}
+
+    // Measure first: a canvas has to know its size before drawing.
+    const blocks = this.shown.map((shape) => {
+      const rows = shape.sets > 1 ? shape.places : Math.ceil(shape.places / 64);
+      return { shape, rows, height: 20 + (shape.sets > 1 ? 18 : 0) + rows * pitch + 8 + stripRows * small + 16 };
+    });
+    this.width = left + 64 * pitch;
+    this.height = blocks.reduce((sum, b) => sum + b.height, 0);
+    const g = this.startDrawing();
+    const text = (s, x, y, color = "#9aa1b5") => { g.fillStyle = color; g.fillText(s, x, y); };
+    const cell = (x, y, s, color, area) => {
+      g.fillStyle = color;
+      g.fillRect(x, y, s, s);
+      this.areas.push({ x, y, size: s + 1, ...area });
+    };
+
+    let y = 0;
+    for (const { shape, rows, height } of blocks) {
+      const k = this.content.caches.indexOf(shape);
+      const cache = new SimulatedCache(shape);
+      let last = null;
+      for (let i = 0; i < this.step; i++) if (c.results[k][i] !== NOT_USED) last = { ...cache.read(c.reads[i]), read: i };
+      const bySet = shape.sets > 1;
+      const unit = shape.unit || "line";
+      let top = y + 10;
+      text(shape.name, 6, top, "#e6e8ef");
+      text(bySet ? `${shape.sets} sets with ${shape.places} places each` : `${shape.places} places`, left, top);
+      top += 10;
+      if (bySet) {
+        // One glowing set and 63 dark ones: the blocks compete for the same places.
+        const most = Math.max(this.mostPushedOut(k), 1);
+        text("repeated misses", 6, top + 5);
+        cache.pushedOut.forEach((n, set) => cell(left + set * pitch, top, size, n ? MAP_HEAT[Math.round((n / most) * (MAP_HEAT.length - 1))] : MAP_EMPTY,
+          { value: `${n} repeated miss${n === 1 ? "" : "es"}`, text: `in set ${set}` }));
+        top += 18;
+      }
+      text(bySet ? "places, by set" : "places", 6, top + 5);
+      cache.sets.forEach((places, set) => places.forEach((p, i) => {
+        const place = bySet ? i : i % 64;
+        const x = left + (bySet ? set : place) * pitch, py = top + (bySet ? i : Math.floor(i / 64)) * pitch;
+        const now = last && last.set === set && last.place === i;
+        cell(x, py, size, now ? READ_COLORS[last.result] : p ? MAP_FILLED : MAP_EMPTY, p
+          ? { value: `${unit} at 0x${(p.line * shape.line).toString(16)}`, text: bySet ? `in set ${set}` : "" }
+          : { value: "empty", text: bySet ? `in set ${set}` : "" });
+        if (now) { g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.strokeRect(x - 0.5, py - 0.5, size + 1, size + 1); }
+      }));
+      top += rows * pitch + 8;
+      text("reads, in order", 6, top + 5);
+      c.results[k].forEach((r, i) => {
+        const past = i < this.step;
+        cell(left + (i % perRow) * small, top + Math.floor(i / perRow) * small, small - 1, past ? READ_COLORS[r] : "#141824",
+          { value: past ? READ_NAMES[r] : "not read yet", text: `read ${i + 1}, 0x${c.reads[i].toString(16)}`, read: i });
+      });
+      y += height;
+    }
+  }
+
+  // The scale for a case stays the same while it plays.
+  mostPushedOut(k) {
+    const c = this.content.cases[this.current];
+    c.most ??= [];
+    if (c.most[k] === undefined) {
+      const cache = new SimulatedCache(this.content.caches[k]);
+      c.reads.forEach((address, i) => c.results[k][i] !== NOT_USED && cache.read(address));
+      c.most[k] = Math.max(...cache.pushedOut);
+    }
+    return c.most[k];
+  }
+
+  areaAt(x, y) { return this.areas.find((a) => x >= a.x && x < a.x + a.size && y >= a.y && y < a.y + a.size); }
+
+  point(x, y) {
+    const a = this.areaAt(x, y);
+    if (a) this.showTip(a.x, a.y, a.size, a.value, a.text);
+    else this.tip.hidden = true;
+    this.canvas.style.cursor = a?.read !== undefined ? "pointer" : "";
+  }
+}
+customElements.define("cache-replay", CacheReplay);
 
 // ---------------------------------------------------------------- router
 

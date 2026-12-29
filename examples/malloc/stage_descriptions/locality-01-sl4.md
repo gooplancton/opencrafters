@@ -52,3 +52,4 @@ The tester will build a linked list with 2,000 nodes of 48 bytes, and allocate a
 
 - Before you start, read the next stage too. It removes the headers, and that's easier if you plan for it now.
 - `free` needs to find the slab of a block. For now, the header can point to it.
+- Below the test results, the web app plays such a list through the simulated CPU. Each square is a place in the cache or the TLB, and the rows of small squares are the reads in order. Watch the TLB: orange means that the CPU needed a page again after it had been pushed out.

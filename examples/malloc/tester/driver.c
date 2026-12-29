@@ -1261,6 +1261,8 @@ static void arena_resets(void) {
     end_arena(arena);
 }
 
+#include "replay.h"
+
 #define SCENARIO(f) {#f, f}
 static const struct { const char *name; void (*run)(void); } scenarios[] = {
     SCENARIO(fresh_blocks), SCENARIO(bump), SCENARIO(reuse), SCENARIO(split), SCENARIO(split_small),
@@ -1271,6 +1273,7 @@ static const struct { const char *name; void (*run)(void); } scenarios[] = {
     SCENARIO(fast_path), SCENARIO(bench), SCENARIO(producer_consumer), SCENARIO(short_lived), SCENARIO(false_sharing), SCENARIO(passive_sharing),
     SCENARIO(arenas), SCENARIO(arena_resets),
     SCENARIO(map_split), SCENARIO(map_merge), SCENARIO(map_kinds), SCENARIO(map_dense), SCENARIO(map_order), SCENARIO(map_fullest), SCENARIO(map_owners),
+    SCENARIO(replay_list), SCENARIO(replay_dense), SCENARIO(replay_order), SCENARIO(replay_colors), SCENARIO(replay_huge), SCENARIO(replay_reset),
 };
 
 int main(int argc, char **argv) {

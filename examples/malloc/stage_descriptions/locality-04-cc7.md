@@ -42,3 +42,4 @@ The tester will allocate buffers of the same size, and read the first bytes of e
 - Blocks of 1 KiB have a milder version of the problem: their beginnings share 4 sets.
 - If you change where slabs start, let consecutive slabs start far apart. A slab with 15 slots of 4,160 bytes covers 15 neighboring sets. If the next slab starts just one line later, it covers nearly the same ones.
 - `aligned_alloc(4096, 4096)` must still return a multiple of 4,096.
+- The web app shows this test's idea below the results. Each column is a set with its 8 places. If one column is busy and the others stay dark, your blocks compete for the same set.

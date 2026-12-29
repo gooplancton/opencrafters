@@ -245,6 +245,28 @@ Testers can also embed waveforms for the web app in their output: an `ESC ] 7777
 
 `examples/malloc/tester/maps.h` creates such maps.
 
+**Cache replays** play the addresses that a program reads through simulated caches, step by step. The sequence is `ESC ] 7781 ; <data> BEL`, with data in the same encoding:
+
+```json
+{
+  "title": "Reading the first bytes of each buffer, 4 times",
+  "caches": [
+    {"name": "L1 cache", "unit": "cache line", "line": 64, "sets": 64, "places": 8},
+    {"name": "TLB, 4 KiB pages", "unit": "page", "line": 4096, "sets": 1, "places": 64, "pages": "small"},
+    {"name": "TLB, 2 MiB pages", "unit": "huge page", "line": 2097152, "sets": 1, "places": 32, "pages": "large"}
+  ],
+  "cases": [
+    {"label": "64 x 1 MiB", "start": 139629056, "steps": [1048576, 1048576, -2097152], "large": "0000"}
+  ]
+}
+```
+
+- `start` is the first address, and each step leads to the next one. Up to about 2,000 reads work well.
+- The browser simulates the caches. In each set, a new line replaces the one that wasn't used for the longest time.
+- A cache with `pages` only gets the reads whose digit in `large` is `0` (`small`) or `1` (`large`). A cache that no case uses isn't shown.
+
+`examples/malloc/tester/replay.h` creates such replays.
+
 `opencrafters test` and the output of a push leave these sequences out, so they only reach the web app.
 
 The tester exits 0 when every test case passed. This is the protocol CodeCrafters testers (built with [tester-utils](https://github.com/codecrafters-io/tester-utils)) already implement. The calculator's tester is plain bash (`tester/lib.sh`) and is a good starting point for new courses.

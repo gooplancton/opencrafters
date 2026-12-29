@@ -29,9 +29,9 @@ YELLOW, BLUE, GREEN, RED, RESET = "\033[33m", "\033[94m", "\033[92m", "\033[91m"
 
 
 class TestFailed(Exception):
-    def __init__(self, message, details="", maps=()):
+    def __init__(self, message, details="", pictures=()):
         super().__init__(message)
-        self.details, self.maps = details, maps
+        self.details, self.pictures = details, pictures
 
 
 class Logger:
@@ -54,12 +54,12 @@ class Logger:
     def plain(self, msg):
         self._log("", msg)
 
-    def maps(self, maps):
+    def pictures(self, pictures):
         """Only the web app can draw these. Terminals get a hint, which the web app hides (OSC 7778)."""
-        if maps:
+        if pictures:
             print("\x1b]7778;hide\x07", end="")
-            self._log("", "The web app shows a memory map here.")
-            print("\x1b]7778;show\x07" + "\n".join(maps), flush=True)
+            self._log("", "The web app shows how your allocator uses memory here.")
+            print("\x1b]7778;show\x07" + "\n".join(pictures), flush=True)
 
     def program(self, msg):
         self._log("", msg, prefix="your_program")
@@ -74,10 +74,13 @@ def signal_name(code):
         return None
 
 
-def osc_map(line):
-    """A memory map for the web app, as an escape sequence that terminals ignore."""
-    data = json.dumps(json.loads(line), separators=(",", ":")).encode()
-    return f"\x1b]7780;{base64.b64encode(zlib.compress(data, 9)).decode()}\x07"
+PICTURES = {"M": 7780, "C": 7781}  # memory maps and cache replays
+
+
+def osc_picture(line):
+    """A memory map or cache replay for the web app, as an escape sequence."""
+    data = json.dumps(json.loads(line[2:]), separators=(",", ":")).encode()
+    return f"\x1b]{PICTURES[line[0]]};{base64.b64encode(zlib.compress(data, 9)).decode()}\x07"
 
 
 class Ctx:
@@ -118,7 +121,7 @@ class Ctx:
         cmd = [self.program, DRIVER, name, str(self.rng.randrange(1 << 31))]
         code, stdout, stderr = self.run(cmd, timeout)
         self.show_debug_output(stderr)
-        details, maps, failure = [], [], None
+        details, pictures, failure = [], [], None
         for line in stdout.splitlines():
             kind, text = line[:1], line[2:]
             if kind == "I":
@@ -129,8 +132,8 @@ class Ctx:
                 details.append(text)
             elif kind == "F":
                 failure = failure or text
-            elif kind == "M":
-                maps.append(osc_map(text))
+            elif kind in PICTURES:
+                pictures.append(osc_picture(line))
         if failure is None and code is None:
             hint = " Debug output slows it down a lot." if len(stderr) > 100_000 else ""
             failure = f"This didn't finish within {timeout} seconds. Is there an endless loop, a deadlock, or a long search in malloc or free?{hint}"
@@ -140,14 +143,16 @@ class Ctx:
             if stderr.strip():
                 failure += f". Its last line on stderr: {stderr.strip().splitlines()[-1][:300]}"
         if failure:
-            raise TestFailed(failure, "\n".join(details), maps)
+            raise TestFailed(failure, "\n".join(details), pictures)
 
-    def show_map(self, slug):
-        """Shows how the player's allocator uses memory, with a small program of its own. Never fails."""
-        if slug not in MAPS:
-            return
-        code, stdout, _ = self.run([self.program, DRIVER, MAPS[slug], str(self.rng.randrange(1 << 31))], 10)
-        self.log.maps([osc_map(line[2:]) for line in stdout.splitlines() if code == 0 and line.startswith("M ")])
+    def show_pictures(self, slug):
+        """Shows what the player's allocator does, with small programs of their own. Never fails."""
+        pictures = []
+        for name in PICTURE_PROGRAMS.get(slug, []):
+            code, stdout, _ = self.run([self.program, DRIVER, name, str(self.rng.randrange(1 << 31))], 10)
+            if code == 0:
+                pictures += [osc_picture(line) for line in stdout.splitlines() if line[:2] in ("M ", "C ")]
+        self.log.pictures(pictures)
 
     def timing(self, name, text):
         """Compares the time a scenario takes with yours and with libc's allocator. Never fails."""
@@ -253,8 +258,19 @@ STAGES = {
 }
 
 
-# A memory map for some stages, from maps.h.
-MAPS = {"sp4": "map_split", "co5": "map_merge", "sl4": "map_kinds", "hl5": "map_dense", "ao6": "map_order", "ff9": "map_fullest", "fs5": "map_owners"}
+# Pictures for some stages, from maps.h and replay.h.
+PICTURE_PROGRAMS = {
+    "sp4": ["map_split"],
+    "co5": ["map_merge"],
+    "sl4": ["map_kinds", "replay_list"],
+    "hl5": ["map_dense", "replay_dense"],
+    "ao6": ["map_order", "replay_order"],
+    "cc7": ["replay_colors"],
+    "hp8": ["replay_huge"],
+    "ff9": ["map_fullest"],
+    "fs5": ["map_owners"],
+    "ar7": ["replay_reset"],
+}
 
 
 def run_stage(case, repo, rng, tmp, current):
@@ -276,14 +292,14 @@ def run_stage(case, repo, rng, tmp, current):
         log.error(str(e))
         if e.details:
             log.plain(e.details)
-        if e.maps:
-            log.maps(e.maps)
+        if e.pictures:
+            log.pictures(e.pictures)
         else:
-            cx.show_map(case["slug"])
+            cx.show_pictures(case["slug"])
         log.error("Test failed")
         return False
     if current:  # not for all the earlier stages that run again
-        cx.show_map(case["slug"])
+        cx.show_pictures(case["slug"])
     log.success("Test passed.")
     return True
 

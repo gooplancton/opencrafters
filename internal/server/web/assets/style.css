@@ -321,7 +321,7 @@ h1, h2, h3 { letter-spacing: -0.02em; line-height: 1.25; }
 .wave svg { display: block; font-family: var(--mono); }
 
 /* ---------- memory maps ---------- */
-memory-map { display: block; }
+memory-map, cache-replay { display: block; }
 .memmap { font: 13px/1.5 var(--sans); color: var(--text); padding-bottom: 6px; }
 .mm-controls { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 8px 12px 0; }
 .mm-layers { display: flex; }
